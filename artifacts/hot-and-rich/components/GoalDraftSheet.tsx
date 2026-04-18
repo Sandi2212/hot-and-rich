@@ -59,7 +59,9 @@ export function GoalDraftSheet({ visible, onClose, onDrafted }: Props) {
     if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});
   };
 
-  const canSubmit = !!(prompt.trim() || area || horizon);
+  // Category is required so the draft picks a real lane; prompt or horizon
+  // alone can supply the rest.
+  const canSubmit = !!area && !!(prompt.trim() || horizon);
 
   async function handleDraft() {
     if (!canSubmit || loading) return;

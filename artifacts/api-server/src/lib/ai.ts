@@ -295,16 +295,18 @@ Return only the JSON.`,
   const duration = clampDuration(parsed.durationMonths ?? input.horizonMonths ?? 12);
   const maxWeeks = duration * 4;
 
-  const rawMilestones = Array.isArray(parsed.milestones) ? parsed.milestones : [];
+  const rawMilestones: unknown[] = Array.isArray(parsed.milestones) ? parsed.milestones : [];
   const milestones = rawMilestones
-    .filter(
-      (m): m is { title: unknown; weeks: unknown } =>
-        !!m && typeof m === "object" && typeof (m as { title?: unknown }).title === "string",
-    )
-    .map((m, i) => ({
-      title: String(m.title).trim().slice(0, 200),
-      weeks: Math.max(1, Math.min(maxWeeks, Math.round(Number(m.weeks)) || (i + 1) * 4)),
-    }))
+    .map((m, i) => {
+      if (!m || typeof m !== "object") return null;
+      const obj = m as { title?: unknown; weeks?: unknown };
+      if (typeof obj.title !== "string") return null;
+      return {
+        title: obj.title.trim().slice(0, 200),
+        weeks: Math.max(1, Math.min(maxWeeks, Math.round(Number(obj.weeks)) || (i + 1) * 4)),
+      };
+    })
+    .filter((m): m is { title: string; weeks: number } => m !== null)
     .slice(0, 10);
 
   // Ensure increasing weeks.
