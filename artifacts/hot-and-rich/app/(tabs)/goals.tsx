@@ -296,14 +296,14 @@ export default function GoalsScreen() {
               })}
             </View>
 
-            {activeGoal.lastCoachReply ? (
+            {activeGoal.lastCheckinNote ? (
               <View style={{ paddingHorizontal: 20, marginTop: 22 }}>
                 <Eyebrow color={c.gold} style={{ marginBottom: 8 }}>
                   Coach · last check-in
                 </Eyebrow>
                 <HRCard style={{ padding: 16 }}>
                   <Body size={13} color={c.ink} style={{ lineHeight: 20 }}>
-                    {activeGoal.lastCoachReply}
+                    {activeGoal.lastCheckinNote}
                   </Body>
                   {activeGoal.lastCoachNextMove ? (
                     <View
@@ -354,98 +354,7 @@ export default function GoalsScreen() {
           </View>
         ) : (
           <View style={{ paddingHorizontal: 20, paddingTop: 18, gap: 12 }}>
-            <Pressable
-              onPress={() => {
-                if (Platform.OS !== "web")
-                  Haptics.selectionAsync().catch(() => {});
-                setDraftOpen(true);
-              }}
-            >
-              <HRCard
-                style={{
-                  padding: 18,
-                  backgroundColor: c.espresso,
-                  borderColor: c.espresso,
-                }}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 10,
-                  }}
-                >
-                  <View
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 18,
-                      backgroundColor: c.gold,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Feather name="zap" size={16} color={c.ivory} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Eyebrow color={c.goldSoft}>Draft me a goal</Eyebrow>
-                    <Serif size={17} color={c.ivory} style={{ marginTop: 4 }}>
-                      Tell me what you want.
-                    </Serif>
-                    <Body size={12} color={c.goldSoft} style={{ marginTop: 4 }}>
-                      A few honest lines. AI drafts, you edit, then activate.
-                    </Body>
-                  </View>
-                  <Feather name="chevron-right" size={18} color={c.goldSoft} />
-                </View>
-              </HRCard>
-            </Pressable>
-
-            <Pressable onPress={openCreate}>
-              <HRCard
-                style={{
-                  padding: 18,
-                  borderColor: c.gold,
-                  borderStyle: "dashed",
-                  backgroundColor: c.ivory2,
-                }}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 10,
-                  }}
-                >
-                  <View
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 18,
-                      backgroundColor: c.gold,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Feather name="plus" size={16} color={c.ivory} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Eyebrow color={c.gold}>Build your own</Eyebrow>
-                    <Serif size={17} style={{ marginTop: 4 }}>
-                      Start from a blank page.
-                    </Serif>
-                    <Body size={12} color={c.mute} style={{ marginTop: 4 }}>
-                      Title, timeline, milestones — entirely yours.
-                    </Body>
-                  </View>
-                  <Feather name="chevron-right" size={18} color={c.mute} />
-                </View>
-              </HRCard>
-            </Pressable>
-
-            <Eyebrow style={{ paddingHorizontal: 4, marginTop: 6 }}>
-              Starter templates
-            </Eyebrow>
+            <Eyebrow style={{ paddingHorizontal: 4 }}>Starter templates</Eyebrow>
             {GOAL_TEMPLATES.map((g) => {
               const tone = categoryTone(g.category);
               return (
@@ -530,6 +439,99 @@ export default function GoalsScreen() {
                 </HRCard>
               );
             })}
+
+            <Eyebrow style={{ paddingHorizontal: 4, marginTop: 6 }}>
+              Or do it your way
+            </Eyebrow>
+
+            <Pressable onPress={openCreate}>
+              <HRCard
+                style={{
+                  padding: 18,
+                  borderColor: c.gold,
+                  borderStyle: "dashed",
+                  backgroundColor: c.ivory2,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 18,
+                      backgroundColor: c.gold,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Feather name="plus" size={16} color={c.ivory} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Eyebrow color={c.gold}>Build your own</Eyebrow>
+                    <Serif size={17} style={{ marginTop: 4 }}>
+                      Start from a blank page.
+                    </Serif>
+                    <Body size={12} color={c.mute} style={{ marginTop: 4 }}>
+                      Title, timeline, milestones — entirely yours.
+                    </Body>
+                  </View>
+                  <Feather name="chevron-right" size={18} color={c.mute} />
+                </View>
+              </HRCard>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                if (Platform.OS !== "web")
+                  Haptics.selectionAsync().catch(() => {});
+                setDraftOpen(true);
+              }}
+            >
+              <HRCard
+                style={{
+                  padding: 18,
+                  backgroundColor: c.espresso,
+                  borderColor: c.espresso,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 18,
+                      backgroundColor: c.gold,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Feather name="zap" size={16} color={c.ivory} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Eyebrow color={c.goldSoft}>Draft me a goal</Eyebrow>
+                    <Serif size={17} color={c.ivory} style={{ marginTop: 4 }}>
+                      Tell me what you want.
+                    </Serif>
+                    <Body size={12} color={c.goldSoft} style={{ marginTop: 4 }}>
+                      A few honest lines. AI drafts, you edit, then activate.
+                    </Body>
+                  </View>
+                  <Feather name="chevron-right" size={18} color={c.goldSoft} />
+                </View>
+              </HRCard>
+            </Pressable>
           </View>
         )}
       </ScrollView>
@@ -555,7 +557,7 @@ export default function GoalsScreen() {
         visible={checkinOpen}
         onClose={() => setCheckinOpen(false)}
         onSubmit={(note) => weeklyCheckin(note)}
-        lastNote={activeGoal?.lastCheckinNote ?? null}
+        lastNote={activeGoal?.lastCheckinUserNote ?? null}
       />
     </>
   );

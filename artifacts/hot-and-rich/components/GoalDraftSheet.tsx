@@ -19,7 +19,8 @@ import { VoiceMicButton } from "@/components/VoiceMicButton";
 import { Type } from "@/constants/typography";
 import { GOAL_CATEGORIES, GoalCategory, GoalDefinition } from "@/data/seed";
 import { useColors } from "@/hooks/useColors";
-import { draftGoal } from "@/lib/aiClient";
+import { draftGoalLoose } from "@/lib/aiClient";
+import { useAiAction } from "@/hooks/useAiAction";
 
 const HORIZONS = [3, 6, 12, 24, 36] as const;
 
@@ -40,49 +41,47 @@ export function GoalDraftSheet({ visible, onClose, onDrafted }: Props) {
   const [prompt, setPrompt] = useState("");
   const [area, setArea] = useState<GoalCategory | null>(null);
   const [horizon, setHorizon] = useState<number | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const draftAction = useAiAction(draftGoalLoose);
+  const { loading, error: aiError, run: runDraft, reset: resetDraft } = draftAction;
+  const error = voiceError ?? aiError;
 
   useEffect(() => {
     if (!visible) return;
     setPrompt("");
     setArea(null);
     setHorizon(null);
-    setLoading(false);
-    setError(null);
-  }, [visible]);
+    setVoiceError(null);
+    resetDraft();
+  }, [visible, resetDraft]);
 
   const haptic = () => {
     if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});
   };
 
+  const canSubmit = !!(prompt.trim() || area || horizon);
+
   async function handleDraft() {
-    if (!prompt.trim() || loading) return;
-    setError(null);
-    setLoading(true);
-    try {
-      const draft = await draftGoal({
-        prompt: prompt.trim(),
-        area: area ?? undefined,
-        horizonMonths: horizon ?? undefined,
-      });
-      const def: GoalDefinition = {
-        title: draft.title,
-        tagline: draft.tagline,
-        category: draft.category as GoalCategory,
-        durationMonths: draft.durationMonths,
-        milestones: draft.milestones.map((m) => ({
-          id: newId(),
-          title: m.title,
-          weeks: m.weeks,
-        })),
-      };
-      onDrafted(def);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not draft a goal.");
-    } finally {
-      setLoading(false);
-    }
+    if (!canSubmit || loading) return;
+    setVoiceError(null);
+    const draft = await runDraft({
+      prompt: prompt.trim() || undefined,
+      area: area ?? undefined,
+      horizonMonths: horizon ?? undefined,
+    });
+    if (!draft) return;
+    const def: GoalDefinition = {
+      title: draft.title,
+      tagline: draft.tagline,
+      category: draft.category as GoalCategory,
+      durationMonths: draft.durationMonths,
+      milestones: draft.milestones.map((m) => ({
+        id: newId(),
+        title: m.title,
+        weeks: m.weeks,
+      })),
+    };
+    onDrafted(def);
   }
 
   return (
@@ -174,7 +173,7 @@ export function GoalDraftSheet({ visible, onClose, onDrafted }: Props) {
                 onTranscribed={(t) =>
                   setPrompt((p) => (p ? `${p.trim()} ${t}`.trim() : t))
                 }
-                onError={(m) => setError(m)}
+                onError={(m) => setVoiceError(m)}
               />
             </View>
           </View>
@@ -257,14 +256,14 @@ export function GoalDraftSheet({ visible, onClose, onDrafted }: Props) {
 
           <Pressable
             onPress={handleDraft}
-            disabled={!prompt.trim() || loading}
+            disabled={!canSubmit || loading}
             style={{ marginTop: 28 }}
           >
             <View
               style={{
                 paddingVertical: 16,
                 borderRadius: 22,
-                backgroundColor: prompt.trim() ? c.espresso : c.line,
+                backgroundColor: canSubmit ? c.espresso : c.line,
                 alignItems: "center",
                 flexDirection: "row",
                 justifyContent: "center",

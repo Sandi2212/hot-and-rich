@@ -60,8 +60,17 @@ export function suggestMilestones(input: {
 export function tightenMilestone(input: {
   goalTitle: string;
   milestone: string;
+  weeks?: number;
 }): Promise<{ milestone: string }> {
   return postJson("/goals/ai/tighten", input);
+}
+
+export function draftGoalLoose(input: {
+  prompt?: string;
+  area?: string;
+  horizonMonths?: number;
+}): Promise<GoalDraftResponse> {
+  return postJson<GoalDraftResponse>("/goals/ai/draft", input);
 }
 
 export function coachReply(input: {

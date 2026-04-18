@@ -279,7 +279,7 @@ Return ONLY valid JSON in this exact shape:
 }
 
 Rules:
-- 4 to 6 milestones.
+- 6 to 10 milestones, each with a target week number.
 - Milestone weeks must be strictly increasing and fit inside durationMonths * 4.
 - Each milestone is one concrete deliverable, not a vague theme.
 - No exclamation points. No emojis. No motivational language.
@@ -297,14 +297,15 @@ Return only the JSON.`,
 
   const rawMilestones = Array.isArray(parsed.milestones) ? parsed.milestones : [];
   const milestones = rawMilestones
-    .filter((m): m is { title: string; weeks: number } =>
-      !!m && typeof m === "object" && typeof (m as any).title === "string",
+    .filter(
+      (m): m is { title: unknown; weeks: unknown } =>
+        !!m && typeof m === "object" && typeof (m as { title?: unknown }).title === "string",
     )
     .map((m, i) => ({
       title: String(m.title).trim().slice(0, 200),
       weeks: Math.max(1, Math.min(maxWeeks, Math.round(Number(m.weeks)) || (i + 1) * 4)),
     }))
-    .slice(0, 6);
+    .slice(0, 10);
 
   // Ensure increasing weeks.
   for (let i = 1; i < milestones.length; i++) {
@@ -355,7 +356,7 @@ Horizon: ${input.durationMonths} months (${maxWeeks} weeks total)
 Return ONLY valid JSON: { "milestones": [{ "title": "...", "weeks": N }, ...] }
 
 Rules:
-- Exactly 5 milestones.
+- 6 to 10 milestones.
 - Each milestone is one concrete, verifiable deliverable (numbers, named artifacts).
 - Weeks strictly increasing, all ≤ ${maxWeeks}.
 - No fluff, no emojis, no motivational language.`,
@@ -375,7 +376,7 @@ Rules:
       title: String(m.title).trim().slice(0, 200),
       weeks: Math.max(1, Math.min(maxWeeks, Math.round(Number(m.weeks)) || (i + 1) * 4)),
     }))
-    .slice(0, 6);
+    .slice(0, 10);
 
   for (let i = 1; i < milestones.length; i++) {
     if (milestones[i]!.weeks <= milestones[i - 1]!.weeks) {
@@ -398,7 +399,11 @@ Rules:
 export async function tightenMilestone(input: {
   goalTitle: string;
   milestone: string;
+  weeks?: number;
 }): Promise<string> {
+  const weekLine = input.weeks
+    ? `Target week: ${input.weeks} (rewrite must still be doable by week ${input.weeks})`
+    : "Target week: not specified";
   const completion = await openai.chat.completions.create({
     model: "gpt-5.2",
     max_completion_tokens: 120,
@@ -409,6 +414,7 @@ export async function tightenMilestone(input: {
         content: `Rewrite this milestone so it is one specific, verifiable deliverable. Add a number, a named artifact, or a measurable outcome where it helps. Keep it under 14 words. Plain text only — no quotes, no prefixes, no emojis.
 
 Goal: ${input.goalTitle}
+${weekLine}
 Milestone: ${input.milestone}
 
 Return only the rewritten line.`,

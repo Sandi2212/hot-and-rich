@@ -23,6 +23,7 @@ import {
   GoalMilestone,
 } from "@/data/seed";
 import { useColors } from "@/hooks/useColors";
+import { useAiAction } from "@/hooks/useAiAction";
 import { suggestMilestones, tightenMilestone } from "@/lib/aiClient";
 
 const DURATION_OPTIONS = [3, 6, 12, 24, 36];
@@ -60,17 +61,42 @@ export function GoalEditor({ visible, mode, initial, onClose, onSave }: Props) {
   const [draft, setDraft] = useState<GoalDefinition>(EMPTY);
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
+
+  // AI: suggest milestones — show preview with replace / append / cancel.
+  const suggestAction = useAiAction(suggestMilestones);
+  const {
+    loading: aiBusy,
+    error: suggestError,
+    data: suggestData,
+    run: runSuggest,
+    reset: resetSuggest,
+  } = suggestAction;
+
+  // AI: tighten one milestone — show inline accept/dismiss preview.
+  const tightenAction = useAiAction(tightenMilestone);
+  const {
+    loading: tightenBusy,
+    error: tightenError,
+    run: runTighten,
+    reset: resetTighten,
+  } = tightenAction;
   const [tighteningId, setTighteningId] = useState<string | null>(null);
+  const [tightenPreview, setTightenPreview] = useState<{
+    id: string;
+    original: string;
+    suggestion: string;
+  } | null>(null);
+
+  const aiError = suggestError ?? tightenError;
 
   useEffect(() => {
     if (!visible) return;
     setShowErrors(false);
     setSaving(false);
-    setAiBusy(false);
-    setAiError(null);
+    resetSuggest();
+    resetTighten();
     setTighteningId(null);
+    setTightenPreview(null);
     if (initial) {
       setDraft({
         title: initial.title,
@@ -146,47 +172,79 @@ export function GoalEditor({ visible, mode, initial, onClose, onSave }: Props) {
       return;
     }
     haptic();
-    setAiError(null);
-    setAiBusy(true);
-    try {
-      const { milestones } = await suggestMilestones({
-        title: draft.title.trim(),
-        tagline: draft.tagline.trim() || undefined,
-        category: draft.category,
-        durationMonths: draft.durationMonths,
-      });
-      setDraft((d) => ({
-        ...d,
-        milestones: milestones.map((m) => ({
-          id: `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-          title: m.title,
-          weeks: m.weeks,
-        })),
+    await runSuggest({
+      title: draft.title.trim(),
+      tagline: draft.tagline.trim() || undefined,
+      category: draft.category,
+      durationMonths: draft.durationMonths,
+    });
+  }
+
+  function applySuggestionsAsReplacement() {
+    if (!suggestData) return;
+    haptic();
+    setDraft((d) => ({
+      ...d,
+      milestones: suggestData.milestones.map((m) => ({
+        id: `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+        title: m.title,
+        weeks: m.weeks,
+      })),
+    }));
+    resetSuggest();
+  }
+
+  function applySuggestionsAsAppend() {
+    if (!suggestData) return;
+    haptic();
+    const maxWeeks = draft.durationMonths * 4;
+    setDraft((d) => {
+      const lastWeek = d.milestones.length
+        ? d.milestones[d.milestones.length - 1]!.weeks
+        : 0;
+      const appended = suggestData.milestones.map((m, i) => ({
+        id: `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7 + i)}`,
+        title: m.title,
+        weeks: Math.min(maxWeeks, Math.max(lastWeek + (i + 1) * 2, m.weeks)),
       }));
-    } catch (err) {
-      setAiError(err instanceof Error ? err.message : "Could not suggest milestones.");
-    } finally {
-      setAiBusy(false);
-    }
+      return { ...d, milestones: [...d.milestones, ...appended] };
+    });
+    resetSuggest();
   }
 
   async function handleTighten(idx: number) {
     const m = draft.milestones[idx];
-    if (!m || !m.title.trim() || tighteningId) return;
+    if (!m || !m.title.trim() || tighteningId || tightenBusy) return;
     haptic();
     setTighteningId(m.id);
-    setAiError(null);
-    try {
-      const { milestone } = await tightenMilestone({
-        goalTitle: draft.title.trim() || "Untitled goal",
-        milestone: m.title.trim(),
+    setTightenPreview(null);
+    const result = await runTighten({
+      goalTitle: draft.title.trim() || "Untitled goal",
+      milestone: m.title.trim(),
+      weeks: m.weeks,
+    });
+    setTighteningId(null);
+    if (result?.milestone && result.milestone.trim() !== m.title.trim()) {
+      setTightenPreview({
+        id: m.id,
+        original: m.title,
+        suggestion: result.milestone,
       });
-      updateMilestone(idx, { title: milestone });
-    } catch (err) {
-      setAiError(err instanceof Error ? err.message : "Could not tighten that milestone.");
-    } finally {
-      setTighteningId(null);
     }
+  }
+
+  function acceptTighten() {
+    if (!tightenPreview) return;
+    haptic();
+    const idx = draft.milestones.findIndex((mm) => mm.id === tightenPreview.id);
+    if (idx >= 0) updateMilestone(idx, { title: tightenPreview.suggestion });
+    setTightenPreview(null);
+    resetTighten();
+  }
+
+  function dismissTighten() {
+    setTightenPreview(null);
+    resetTighten();
   }
 
   function moveMilestone(idx: number, direction: -1 | 1) {
@@ -525,6 +583,64 @@ export function GoalEditor({ visible, mode, initial, onClose, onSave }: Props) {
                     ]}
                   />
 
+                  {tightenPreview && tightenPreview.id === m.id ? (
+                    <View
+                      style={{
+                        marginTop: 10,
+                        padding: 12,
+                        borderRadius: 14,
+                        backgroundColor: c.cream,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: c.gold,
+                      }}
+                    >
+                      <Eyebrow color={c.gold} style={{ marginBottom: 6 }}>
+                        Tightened
+                      </Eyebrow>
+                      <Body size={13} color={c.ink} style={{ marginBottom: 10 }}>
+                        {tightenPreview.suggestion}
+                      </Body>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          gap: 8,
+                          justifyContent: "flex-end",
+                        }}
+                      >
+                        <Pressable onPress={dismissTighten} hitSlop={8}>
+                          <View
+                            style={{
+                              paddingHorizontal: 12,
+                              paddingVertical: 8,
+                              borderRadius: 999,
+                              backgroundColor: c.ivory2,
+                              borderWidth: StyleSheet.hairlineWidth,
+                              borderColor: c.line,
+                            }}
+                          >
+                            <Body size={11} color={c.mute} weight="semi">
+                              Keep mine
+                            </Body>
+                          </View>
+                        </Pressable>
+                        <Pressable onPress={acceptTighten} hitSlop={8}>
+                          <View
+                            style={{
+                              paddingHorizontal: 12,
+                              paddingVertical: 8,
+                              borderRadius: 999,
+                              backgroundColor: c.espresso,
+                            }}
+                          >
+                            <Body size={11} color={c.ivory} weight="semi">
+                              Use this
+                            </Body>
+                          </View>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : null}
+
                   <View
                     style={{
                       marginTop: 10,
@@ -574,37 +690,153 @@ export function GoalEditor({ visible, mode, initial, onClose, onSave }: Props) {
             })}
           </View>
 
-          <Pressable
-            onPress={handleSuggestMilestones}
-            disabled={aiBusy || !draft.title.trim()}
-            style={{ marginTop: 12 }}
-          >
+          {suggestData ? (
             <View
               style={{
+                marginTop: 12,
                 padding: 14,
                 borderRadius: 18,
-                backgroundColor: c.espresso,
-                alignItems: "center",
-                flexDirection: "row",
-                justifyContent: "center",
-                gap: 8,
-                opacity: !draft.title.trim() ? 0.5 : aiBusy ? 0.7 : 1,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: c.gold,
+                backgroundColor: c.cream,
               }}
             >
-              {aiBusy ? (
-                <ActivityIndicator size="small" color={c.ivory} />
-              ) : (
-                <Feather name="zap" size={14} color={c.ivory} />
-              )}
-              <Body size={12} color={c.ivory} weight="semi">
-                {aiBusy
-                  ? "Drafting milestones…"
-                  : draft.milestones.length > 0
-                    ? "Replace with AI milestones"
-                    : "Suggest milestones"}
+              <Eyebrow color={c.gold} style={{ marginBottom: 6 }}>
+                {suggestData.milestones.length} suggested milestones
+              </Eyebrow>
+              <Body size={12} color={c.mute} style={{ marginBottom: 10 }}>
+                Replace what's here, append to it, or regenerate. Nothing is
+                applied until you choose.
               </Body>
+              <View style={{ gap: 6, marginBottom: 12 }}>
+                {suggestData.milestones.map((m, i) => (
+                  <View
+                    key={`sug-${i}`}
+                    style={{ flexDirection: "row", gap: 8 }}
+                  >
+                    <Body size={11} color={c.mute} weight="semi">
+                      wk {m.weeks}
+                    </Body>
+                    <Body size={12} color={c.ink} style={{ flex: 1 }}>
+                      {m.title}
+                    </Body>
+                  </View>
+                ))}
+              </View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                <Pressable
+                  onPress={applySuggestionsAsReplacement}
+                  hitSlop={6}
+                >
+                  <View
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: 999,
+                      backgroundColor: c.espresso,
+                    }}
+                  >
+                    <Body size={11} color={c.ivory} weight="semi">
+                      Replace
+                    </Body>
+                  </View>
+                </Pressable>
+                <Pressable onPress={applySuggestionsAsAppend} hitSlop={6}>
+                  <View
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: 999,
+                      backgroundColor: c.ivory2,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: c.line,
+                    }}
+                  >
+                    <Body size={11} color={c.ink} weight="semi">
+                      Append
+                    </Body>
+                  </View>
+                </Pressable>
+                <Pressable
+                  onPress={handleSuggestMilestones}
+                  disabled={aiBusy}
+                  hitSlop={6}
+                >
+                  <View
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: 999,
+                      backgroundColor: c.ivory2,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: c.line,
+                      opacity: aiBusy ? 0.6 : 1,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
+                  >
+                    {aiBusy ? (
+                      <ActivityIndicator size="small" color={c.ink} />
+                    ) : (
+                      <Feather name="refresh-cw" size={11} color={c.ink} />
+                    )}
+                    <Body size={11} color={c.ink} weight="semi">
+                      Regenerate
+                    </Body>
+                  </View>
+                </Pressable>
+                <Pressable onPress={resetSuggest} hitSlop={6}>
+                  <View
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: 999,
+                      backgroundColor: c.ivory2,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: c.line,
+                    }}
+                  >
+                    <Body size={11} color={c.mute} weight="semi">
+                      Cancel
+                    </Body>
+                  </View>
+                </Pressable>
+              </View>
             </View>
-          </Pressable>
+          ) : (
+            <Pressable
+              onPress={handleSuggestMilestones}
+              disabled={aiBusy || !draft.title.trim()}
+              style={{ marginTop: 12 }}
+            >
+              <View
+                style={{
+                  padding: 14,
+                  borderRadius: 18,
+                  backgroundColor: c.espresso,
+                  alignItems: "center",
+                  flexDirection: "row",
+                  justifyContent: "center",
+                  gap: 8,
+                  opacity: !draft.title.trim() ? 0.5 : aiBusy ? 0.7 : 1,
+                }}
+              >
+                {aiBusy ? (
+                  <ActivityIndicator size="small" color={c.ivory} />
+                ) : (
+                  <Feather name="zap" size={14} color={c.ivory} />
+                )}
+                <Body size={12} color={c.ivory} weight="semi">
+                  {aiBusy
+                    ? "Drafting milestones…"
+                    : draft.milestones.length > 0
+                      ? "Suggest milestones"
+                      : "Suggest milestones"}
+                </Body>
+              </View>
+            </Pressable>
+          )}
 
           {aiError ? (
             <Body

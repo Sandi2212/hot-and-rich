@@ -56,9 +56,12 @@ export type ActiveGoal = {
   startedAt: string;
   completedMilestones: string[];
   lastCheckinAt?: string;
+  // The coach paragraph from the most recent weekly check-in, kept here so
+  // she can re-read it on the goals screen between check-ins.
   lastCheckinNote?: string;
-  lastCoachReply?: string;
   lastCoachNextMove?: string;
+  // Her own typed/spoken note for context (optional).
+  lastCheckinUserNote?: string;
 };
 
 function cloneDefinition(d: GoalDefinition): GoalDefinition {
@@ -712,9 +715,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const next: ActiveGoal = {
         ...activeGoal,
         lastCheckinAt: new Date().toISOString(),
-        lastCheckinNote: cleanNote,
-        lastCoachReply: coach?.reply,
+        // Store the coach paragraph here so the goals screen can re-display it.
+        lastCheckinNote: coach?.reply,
         lastCoachNextMove: coach?.nextMove,
+        lastCheckinUserNote: cleanNote,
       };
       setActiveGoal(next);
       await AsyncStorage.setItem(KEYS.activeGoal, JSON.stringify(next));

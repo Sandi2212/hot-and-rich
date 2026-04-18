@@ -23,17 +23,27 @@ function asString(v: unknown): string | null {
   return typeof v === "string" ? v : null;
 }
 
-// POST /goals/ai/draft — { prompt, area?, horizonMonths? } → GoalDraft
+// POST /goals/ai/draft — { prompt?, area?, horizonMonths? } → GoalDraft
+// Free-text starting point is optional; area + horizon alone is enough.
 router.post("/goals/ai/draft", async (req, res): Promise<void> => {
-  const prompt = asString(req.body?.prompt)?.trim();
-  if (!prompt) return badRequest(res, "prompt is required");
+  const promptRaw = asString(req.body?.prompt)?.trim() ?? "";
+  const area = asString(req.body?.area)?.trim() ?? "";
+  const horizonMonths =
+    typeof req.body?.horizonMonths === "number" ? req.body.horizonMonths : undefined;
+
+  if (!promptRaw && !area && !horizonMonths) {
+    return badRequest(res, "Provide a prompt, an area, or a horizon.");
+  }
+
+  const effectivePrompt =
+    promptRaw ||
+    `Suggest a strong ${area || "Wealth"} goal${horizonMonths ? ` for the next ${horizonMonths} months` : ""}.`;
 
   try {
     const draft = await generateGoalDraft({
-      prompt: prompt.slice(0, 1000),
-      area: asString(req.body?.area) ?? undefined,
-      horizonMonths:
-        typeof req.body?.horizonMonths === "number" ? req.body.horizonMonths : undefined,
+      prompt: effectivePrompt.slice(0, 1000),
+      area: area || undefined,
+      horizonMonths,
     });
     res.json(draft);
   } catch (err) {
@@ -69,10 +79,17 @@ router.post("/goals/ai/tighten", async (req, res): Promise<void> => {
   const milestone = asString(req.body?.milestone)?.trim();
   if (!goalTitle || !milestone) return badRequest(res, "goalTitle and milestone are required");
 
+  const weeksRaw = req.body?.weeks;
+  const weeks =
+    typeof weeksRaw === "number" && Number.isFinite(weeksRaw) && weeksRaw > 0
+      ? Math.round(weeksRaw)
+      : undefined;
+
   try {
     const next = await tightenMilestone({
       goalTitle: goalTitle.slice(0, 200),
       milestone: milestone.slice(0, 400),
+      weeks,
     });
     res.json({ milestone: next });
   } catch (err) {
