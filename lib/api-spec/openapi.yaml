@@ -3,13 +3,25 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Life OS API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: users
+    description: User profile and onboarding
+  - name: audit
+    description: Life audit across career, money, energy, identity
+  - name: checkins
+    description: Daily check-ins
+  - name: briefs
+    description: Daily brief / AI-generated guidance
+  - name: reviews
+    description: Weekly reviews
+  - name: openai
+    description: OpenAI AI chat operations
 paths:
   /healthz:
     get:
@@ -24,6 +36,389 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ---------- Users / Onboarding ----------
+  /users/me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    put:
+      operationId: upsertMe
+      tags: [users]
+      summary: Create or update user profile (onboarding)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertUserBody"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  # ---------- Life Audit ----------
+  /audits:
+    get:
+      operationId: listAudits
+      tags: [audit]
+      summary: List all audits (most recent first)
+      responses:
+        "200":
+          description: List of audits
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Audit"
+    post:
+      operationId: createAudit
+      tags: [audit]
+      summary: Submit a new life audit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAuditBody"
+      responses:
+        "201":
+          description: Created audit with analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Audit"
+  /audits/latest:
+    get:
+      operationId: getLatestAudit
+      tags: [audit]
+      summary: Get the most recent audit
+      responses:
+        "200":
+          description: Latest audit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Audit"
+        "404":
+          description: No audits yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /audits/{id}:
+    get:
+      operationId: getAudit
+      tags: [audit]
+      summary: Get a specific audit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Audit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Audit"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  # ---------- Daily Check-Ins ----------
+  /checkins:
+    get:
+      operationId: listCheckins
+      tags: [checkins]
+      summary: List check-ins (most recent first)
+      responses:
+        "200":
+          description: List of check-ins
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Checkin"
+    post:
+      operationId: createCheckin
+      tags: [checkins]
+      summary: Submit a daily check-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCheckinBody"
+      responses:
+        "201":
+          description: Created check-in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Checkin"
+  /checkins/streak:
+    get:
+      operationId: getCheckinStreak
+      tags: [checkins]
+      summary: Get current check-in streak and consistency stats
+      responses:
+        "200":
+          description: Streak info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckinStreak"
+  /checkins/{id}:
+    get:
+      operationId: getCheckin
+      tags: [checkins]
+      summary: Get a specific check-in
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Check-in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Checkin"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  # ---------- Daily Brief ----------
+  /briefs/today:
+    get:
+      operationId: getTodayBrief
+      tags: [briefs]
+      summary: Get or generate today's daily brief
+      responses:
+        "200":
+          description: Today's daily brief
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyBrief"
+    post:
+      operationId: generateBrief
+      tags: [briefs]
+      summary: Force-generate a new daily brief
+      responses:
+        "201":
+          description: Newly generated brief
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyBrief"
+
+  # ---------- Weekly Reviews ----------
+  /reviews:
+    get:
+      operationId: listReviews
+      tags: [reviews]
+      summary: List weekly reviews
+      responses:
+        "200":
+          description: List of reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WeeklyReview"
+    post:
+      operationId: generateWeeklyReview
+      tags: [reviews]
+      summary: Generate a weekly review from the past week's check-ins
+      responses:
+        "201":
+          description: Generated weekly review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyReview"
+  /reviews/latest:
+    get:
+      operationId: getLatestReview
+      tags: [reviews]
+      summary: Get the most recent weekly review
+      responses:
+        "200":
+          description: Latest weekly review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyReview"
+        "404":
+          description: No reviews yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  # ---------- Progress ----------
+  /progress:
+    get:
+      operationId: getProgress
+      tags: [users]
+      summary: Get alignment score, execution score, and audit trends over time
+      responses:
+        "200":
+          description: Progress overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgressOverview"
+
+  # ---------- OpenAI Chat (AI Next Move) ----------
+  /openai/conversations:
+    get:
+      operationId: listOpenaiConversations
+      tags: [openai]
+      summary: List all conversations
+      responses:
+        "200":
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpenaiConversation"
+    post:
+      operationId: createOpenaiConversation
+      tags: [openai]
+      summary: Create a new conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOpenaiConversationBody"
+      responses:
+        "201":
+          description: Created conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiConversation"
+  /openai/conversations/{id}:
+    get:
+      operationId: getOpenaiConversation
+      tags: [openai]
+      summary: Get conversation with messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Conversation with messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiConversationWithMessages"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiError"
+    delete:
+      operationId: deleteOpenaiConversation
+      tags: [openai]
+      summary: Delete a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiError"
+  /openai/conversations/{id}/messages:
+    get:
+      operationId: listOpenaiMessages
+      tags: [openai]
+      summary: List messages in a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpenaiMessage"
+    post:
+      operationId: sendOpenaiMessage
+      tags: [openai]
+      summary: Send a text message and receive a streaming text response
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendOpenaiMessageBody"
+      responses:
+        "200":
+          description: SSE stream of assistant text chunks
+          content:
+            text/event-stream: {}
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +429,383 @@ components:
       required:
         - status
 
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    # ---------- User ----------
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        goals90Days:
+          type: string
+        frustrations:
+          type: string
+        focusAreas:
+          type: array
+          items:
+            type: string
+        lifeVision:
+          type: string
+        onboardingComplete:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - goals90Days
+        - frustrations
+        - focusAreas
+        - lifeVision
+        - onboardingComplete
+        - createdAt
+        - updatedAt
+    UpsertUserBody:
+      type: object
+      properties:
+        name:
+          type: string
+        goals90Days:
+          type: string
+        frustrations:
+          type: string
+        focusAreas:
+          type: array
+          items:
+            type: string
+        lifeVision:
+          type: string
+        onboardingComplete:
+          type: boolean
+      required:
+        - name
+        - goals90Days
+        - frustrations
+        - focusAreas
+        - lifeVision
+
+    # ---------- Audit ----------
+    Audit:
+      type: object
+      properties:
+        id:
+          type: integer
+        careerScore:
+          type: number
+        moneyScore:
+          type: number
+        energyScore:
+          type: number
+        identityScore:
+          type: number
+        careerNotes:
+          type: string
+        moneyNotes:
+          type: string
+        energyNotes:
+          type: string
+        identityNotes:
+          type: string
+        topBottlenecks:
+          type: array
+          items:
+            type: string
+        topStrengths:
+          type: array
+          items:
+            type: string
+        seasonLabel:
+          type: string
+        seasonDescription:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - careerScore
+        - moneyScore
+        - energyScore
+        - identityScore
+        - careerNotes
+        - moneyNotes
+        - energyNotes
+        - identityNotes
+        - topBottlenecks
+        - topStrengths
+        - seasonLabel
+        - seasonDescription
+        - createdAt
+    CreateAuditBody:
+      type: object
+      properties:
+        careerScore:
+          type: number
+        moneyScore:
+          type: number
+        energyScore:
+          type: number
+        identityScore:
+          type: number
+        careerNotes:
+          type: string
+        moneyNotes:
+          type: string
+        energyNotes:
+          type: string
+        identityNotes:
+          type: string
+      required:
+        - careerScore
+        - moneyScore
+        - energyScore
+        - identityScore
+        - careerNotes
+        - moneyNotes
+        - energyNotes
+        - identityNotes
+
+    # ---------- Check-In ----------
+    Checkin:
+      type: object
+      properties:
+        id:
+          type: integer
+        completed:
+          type: string
+        blocked:
+          type: string
+        energyLevel:
+          type: integer
+        date:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - completed
+        - blocked
+        - energyLevel
+        - date
+        - createdAt
+    CreateCheckinBody:
+      type: object
+      properties:
+        completed:
+          type: string
+        blocked:
+          type: string
+        energyLevel:
+          type: integer
+      required:
+        - completed
+        - blocked
+        - energyLevel
+    CheckinStreak:
+      type: object
+      properties:
+        currentStreak:
+          type: integer
+        longestStreak:
+          type: integer
+        totalCheckins:
+          type: integer
+        averageEnergy:
+          type: number
+      required:
+        - currentStreak
+        - longestStreak
+        - totalCheckins
+        - averageEnergy
+
+    # ---------- Daily Brief ----------
+    DailyBrief:
+      type: object
+      properties:
+        id:
+          type: integer
+        mainMove:
+          type: string
+        ignoreThis:
+          type: string
+        riskToWatch:
+          type: string
+        identityLine:
+          type: string
+        date:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - mainMove
+        - ignoreThis
+        - riskToWatch
+        - identityLine
+        - date
+        - createdAt
+
+    # ---------- Weekly Review ----------
+    WeeklyReview:
+      type: object
+      properties:
+        id:
+          type: integer
+        whatWorked:
+          type: string
+        whatSlipped:
+          type: string
+        leverageMove:
+          type: string
+        updatedFocusArea:
+          type: string
+        weekStartDate:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - whatWorked
+        - whatSlipped
+        - leverageMove
+        - updatedFocusArea
+        - weekStartDate
+        - createdAt
+
+    # ---------- Progress ----------
+    AuditDataPoint:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date-time
+        careerScore:
+          type: number
+        moneyScore:
+          type: number
+        energyScore:
+          type: number
+        identityScore:
+          type: number
+        overallScore:
+          type: number
+      required:
+        - date
+        - careerScore
+        - moneyScore
+        - energyScore
+        - identityScore
+        - overallScore
+    ProgressOverview:
+      type: object
+      properties:
+        alignmentScore:
+          type: number
+        executionScore:
+          type: number
+        consistencyCount:
+          type: integer
+        auditHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditDataPoint"
+      required:
+        - alignmentScore
+        - executionScore
+        - consistencyCount
+        - auditHistory
+
+    # ---------- OpenAI ----------
+    OpenaiConversation:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - createdAt
+    OpenaiMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        role:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - conversationId
+        - role
+        - content
+        - createdAt
+    CreateOpenaiConversationBody:
+      type: object
+      properties:
+        title:
+          type: string
+      required:
+        - title
+    SendOpenaiMessageBody:
+      type: object
+      properties:
+        content:
+          type: string
+      required:
+        - content
+    OpenaiConversationWithMessages:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenaiMessage"
+      required:
+        - id
+        - title
+        - createdAt
+        - messages
+    OpenaiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
