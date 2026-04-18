@@ -136,57 +136,51 @@ function pickHotTake(): { quote: string; vol: string } {
   return HOT_TAKES[idx]!;
 }
 
+function moveToDaily(
+  m: Move,
+  id: "money" | "glow" | "life",
+  tag: DailyMove["tag"],
+): DailyMove {
+  return {
+    id,
+    tag,
+    title: m.title,
+    meta: `${m.minutes} min · ${m.hook}`,
+    done: false,
+  };
+}
+
+function dayOfYear(d: Date): number {
+  const start = new Date(d.getFullYear(), 0, 0);
+  const diff = d.getTime() - start.getTime();
+  return Math.floor(diff / (1000 * 60 * 60 * 24));
+}
+
 function buildTodayMoves(persona: Persona | null): DailyMove[] {
   const seedDate = new Date();
-  const day = seedDate.getDate();
+  const doy = dayOfYear(seedDate);
 
-  const moneyPool: { title: string; meta: string }[] = [
-    { title: "Auto-bump your Roth by $50/mo", meta: "4 min · feels like nothing, compounds like crazy" },
-    { title: "Negotiate one bill — pick the embarrassing one", meta: "12 min · ~$300/yr back in your pocket" },
-    { title: "Move $100 to your high-yield savings", meta: "2 min · pay your future self first" },
-    { title: "Open a Roth IRA if you haven't", meta: "10 min · the working girl's loophole" },
-    { title: "Review last month's spending in 60 seconds", meta: "1 min · clarity beats restriction" },
-  ];
-  const glowPool: { title: string; meta: string }[] = [
-    { title: "Book the silk press for Friday", meta: "3 min · pre-pitch glow, on the calendar" },
-    { title: "Schedule a derm consult for the year", meta: "5 min · skin is a long game" },
-    { title: "Lay out two outfits for the week", meta: "7 min · decision fatigue is a tax" },
-    { title: "Drink water before your phone today", meta: "1 min · tiny shift, big difference" },
-    { title: "Take a 20-min walk without your phone", meta: "20 min · silence is a luxury good" },
-  ];
-  const lifePool: { title: string; meta: string }[] = [
-    { title: "Draft your 'quit by 32' one-pager", meta: "5 min · a paragraph counts as a draft" },
-    { title: "Send one 'thinking of you' DM", meta: "3 min · networks die from silence" },
-    { title: "Block 90 minutes for a 'rich girl' Sunday", meta: "2 min · it buys back 90 hours" },
-    { title: "Write down one money belief to retire", meta: "4 min · scarcity is inherited, not yours" },
-    { title: "Pick your number — what's 'enough'?", meta: "8 min · you can't aim at 'more'" },
-  ];
+  const moneyPool = MOVES.filter(
+    (m) => m.category === "Income" || m.category === "Tax" || m.category === "Investing",
+  );
+  const lifestylePool = MOVES.filter(
+    (m) => m.category === "Unconventional" || m.category === "Networking",
+  );
 
   const idxOffset =
     persona?.topGoal === "wealth" ? 0 : persona?.topGoal === "glow" ? 1 : 2;
 
+  const money = moneyPool[(doy + idxOffset) % moneyPool.length]!;
+  const halfPool = Math.floor(lifestylePool.length / 2);
+  const glowIdx = (doy * 7 + idxOffset) % lifestylePool.length;
+  const lifeIdx = (doy * 7 + idxOffset + halfPool) % lifestylePool.length;
+  const glow = lifestylePool[glowIdx]!;
+  const life = lifestylePool[lifeIdx]!;
+
   return [
-    {
-      id: "money",
-      tag: "Money",
-      title: moneyPool[(day + idxOffset) % moneyPool.length]!.title,
-      meta: moneyPool[(day + idxOffset) % moneyPool.length]!.meta,
-      done: false,
-    },
-    {
-      id: "glow",
-      tag: "Glow",
-      title: glowPool[(day + idxOffset) % glowPool.length]!.title,
-      meta: glowPool[(day + idxOffset) % glowPool.length]!.meta,
-      done: false,
-    },
-    {
-      id: "life",
-      tag: "Life Design",
-      title: lifePool[(day + idxOffset) % lifePool.length]!.title,
-      meta: lifePool[(day + idxOffset) % lifePool.length]!.meta,
-      done: false,
-    },
+    moveToDaily(money, "money", "Money"),
+    moveToDaily(glow, "glow", "Glow"),
+    moveToDaily(life, "life", "Life Design"),
   ];
 }
 
