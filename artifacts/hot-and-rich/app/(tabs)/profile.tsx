@@ -19,6 +19,7 @@ import {
   HRCard,
   Serif,
 } from "@/components/HR";
+import { HRCalendar } from "@/components/HRCalendar";
 import {
   getGoalTemplate,
   useApp,
@@ -237,6 +238,10 @@ export default function ProfileScreen() {
           suffix="plays"
           tone={c.rose}
         />
+      </View>
+
+      <View style={{ marginHorizontal: 20, marginTop: 22 }}>
+        <HRCalendar />
       </View>
 
       <View style={{ paddingHorizontal: 20, marginTop: 22 }}>

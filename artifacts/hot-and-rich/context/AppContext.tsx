@@ -81,6 +81,7 @@ type AppState = {
   todayHotTake: { quote: string; vol: string };
   streak: number;
   lastActiveDay: string | null;
+  activeDays: string[];
   totalXp: number;
   unlockedAchievements: string[];
   lifetime: LifetimeStats;
@@ -120,6 +121,7 @@ const KEYS = {
   totalXp: "@hr/totalXp",
   unlockedAchievements: "@hr/unlockedAchievements",
   lifetime: "@hr/lifetime",
+  activeDays: "@hr/activeDays",
 };
 
 function todayKey(): string {
@@ -211,6 +213,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   });
   const [levelUp, setLevelUp] = useState<{ from: Level; to: Level } | null>(null);
   const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
+  const [activeDays, setActiveDays] = useState<string[]>([]);
 
   // Refs mirror gamification state so chained awaited handlers see the latest
   // value within the same tick (React state is captured in closures otherwise).
@@ -222,6 +225,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     dailyLifeDone: 0,
     dailyMovesDone: 0,
   });
+  const activeDaysRef = useRef<string[]>([]);
 
   const applyXp = useCallback((n: number) => {
     xpRef.current = n;
@@ -235,11 +239,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     lifetimeRef.current = n;
     setLifetime(n);
   }, []);
+  const applyActiveDays = useCallback((n: string[]) => {
+    activeDaysRef.current = n;
+    setActiveDays(n);
+  }, []);
+
+  const markActiveToday = useCallback(async () => {
+    const tk = todayKey();
+    if (activeDaysRef.current.includes(tk)) return;
+    const next = [...activeDaysRef.current, tk];
+    applyActiveDays(next);
+    await AsyncStorage.setItem(KEYS.activeDays, JSON.stringify(next));
+  }, [applyActiveDays]);
 
   useEffect(() => {
     (async () => {
       try {
-        const [p, cm, sm, ex, ag, st, lad, tm, tmd, xp, ua, lt] = await Promise.all([
+        const [p, cm, sm, ex, ag, st, lad, tm, tmd, xp, ua, lt, ad] = await Promise.all([
           AsyncStorage.getItem(KEYS.persona),
           AsyncStorage.getItem(KEYS.completedMoves),
           AsyncStorage.getItem(KEYS.savedMoves),
@@ -252,6 +268,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem(KEYS.totalXp),
           AsyncStorage.getItem(KEYS.unlockedAchievements),
           AsyncStorage.getItem(KEYS.lifetime),
+          AsyncStorage.getItem(KEYS.activeDays),
         ]);
 
         const personaParsed: Persona | null = p ? JSON.parse(p) : null;
@@ -265,6 +282,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         applyXp(xp ? Number(xp) : 0);
         applyUnlocked(ua ? JSON.parse(ua) : []);
         if (lt) applyLifetime(JSON.parse(lt));
+        applyActiveDays(ad ? JSON.parse(ad) : []);
 
         const tk = todayKey();
         if (tmd === tk && tm) {
@@ -380,9 +398,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setLastActiveDay(tk);
     await AsyncStorage.setItem(KEYS.streak, String(next));
     await AsyncStorage.setItem(KEYS.lastActiveDay, tk);
+    await markActiveToday();
     await awardXp("streak_day");
     await recomputeAchievements({ streak: next });
-  }, [lastActiveDay, streak, awardXp, recomputeAchievements]);
+  }, [lastActiveDay, streak, awardXp, recomputeAchievements, markActiveToday]);
 
   const saveOnboarding: AppActions["saveOnboarding"] = useCallback(async (p) => {
     const full: Persona = { ...p, onboardedAt: new Date().toISOString() };
@@ -418,9 +437,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       dailyLifeDone: 0,
       dailyMovesDone: 0,
     });
+    applyActiveDays([]);
     setLevelUp(null);
     setNewAchievements([]);
-  }, [applyXp, applyUnlocked, applyLifetime]);
+  }, [applyXp, applyUnlocked, applyLifetime, applyActiveDays]);
 
   const toggleMoveComplete: AppActions["toggleMoveComplete"] = useCallback(
     async (moveId) => {
@@ -585,6 +605,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       activeGoal,
       streak,
       lastActiveDay,
+      activeDays,
       todayMoves,
       todayHotTake,
       totalXp,
@@ -616,6 +637,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       activeGoal,
       streak,
       lastActiveDay,
+      activeDays,
       todayMoves,
       todayHotTake,
       totalXp,
