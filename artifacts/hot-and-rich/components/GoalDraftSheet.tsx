@@ -180,7 +180,7 @@ export function GoalDraftSheet({ visible, onClose, onDrafted }: Props) {
             </View>
           </View>
 
-          <Eyebrow style={{ marginTop: 22, marginBottom: 8 }}>Area (optional)</Eyebrow>
+          <Eyebrow style={{ marginTop: 22, marginBottom: 8 }}>Area</Eyebrow>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {GOAL_CATEGORIES.map((cat) => {
               const active = area === cat;
