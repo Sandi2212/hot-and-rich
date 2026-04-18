@@ -36,6 +36,7 @@ export default function GoalsScreen() {
   const insets = useSafeAreaInsets();
   const {
     activeGoal,
+    startGoal,
     startCustomGoal,
     updateActiveGoal,
     clearGoal,
@@ -368,54 +369,85 @@ export default function GoalsScreen() {
             {GOAL_TEMPLATES.map((g) => {
               const tone = categoryTone(g.category);
               return (
-                <Pressable key={g.id} onPress={() => openFromTemplate(g.id)}>
-                  <HRCard style={{ padding: 18 }}>
+                <HRCard key={g.id} style={{ padding: 18 }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
                     <View
                       style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 8,
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: tone,
                       }}
-                    >
-                      <View
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: 4,
-                          backgroundColor: tone,
-                        }}
-                      />
-                      <Eyebrow color={tone}>{g.category}</Eyebrow>
-                      <Body size={11} color={c.mute}>
-                        · {g.durationMonths} mo
-                      </Body>
-                    </View>
-                    <Serif size={20} style={{ marginTop: 6 }}>
-                      {g.title}
-                    </Serif>
-                    <Body size={12} color={c.mute} style={{ marginTop: 6 }}>
-                      {g.tagline}
+                    />
+                    <Eyebrow color={tone}>{g.category}</Eyebrow>
+                    <Body size={11} color={c.mute}>
+                      · {g.durationMonths} mo
                     </Body>
-                    <View
-                      style={{
-                        marginTop: 12,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 6,
+                  </View>
+                  <Serif size={20} style={{ marginTop: 6 }}>
+                    {g.title}
+                  </Serif>
+                  <Body size={12} color={c.mute} style={{ marginTop: 6 }}>
+                    {g.tagline}
+                  </Body>
+                  <Eyebrow style={{ marginTop: 12 }}>
+                    {g.milestones.length} milestones
+                  </Eyebrow>
+                  <View
+                    style={{
+                      marginTop: 14,
+                      flexDirection: "row",
+                      gap: 8,
+                    }}
+                  >
+                    <Pressable
+                      onPress={() => {
+                        if (Platform.OS !== "web")
+                          Haptics.selectionAsync().catch(() => {});
+                        startGoal(g.id);
                       }}
+                      style={{ flex: 1 }}
                     >
-                      <Eyebrow>{g.milestones.length} milestones</Eyebrow>
                       <View
                         style={{
-                          flex: 1,
-                          height: StyleSheet.hairlineWidth,
-                          backgroundColor: c.line,
+                          paddingVertical: 12,
+                          borderRadius: 999,
+                          backgroundColor: c.espresso,
+                          alignItems: "center",
                         }}
-                      />
-                      <Eyebrow color={c.gold}>Preview →</Eyebrow>
-                    </View>
-                  </HRCard>
-                </Pressable>
+                      >
+                        <Body size={12} color={c.ivory} weight="semi">
+                          Activate as-is
+                        </Body>
+                      </View>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => openFromTemplate(g.id)}
+                      style={{ flex: 1 }}
+                    >
+                      <View
+                        style={{
+                          paddingVertical: 12,
+                          borderRadius: 999,
+                          backgroundColor: c.ivory2,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: c.gold,
+                          alignItems: "center",
+                        }}
+                      >
+                        <Body size={12} color={c.gold} weight="semi">
+                          Customize
+                        </Body>
+                      </View>
+                    </Pressable>
+                  </View>
+                </HRCard>
               );
             })}
           </View>
