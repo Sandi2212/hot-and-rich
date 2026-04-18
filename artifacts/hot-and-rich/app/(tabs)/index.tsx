@@ -41,6 +41,8 @@ export default function TodayScreen() {
     activeGoal,
     expenses,
     totalXp,
+    seenMoveIds,
+    totalMoveCount,
     toggleDailyMove,
   } = useApp();
   const lvl = levelFromXp(totalXp);
@@ -148,6 +150,52 @@ export default function TodayScreen() {
           color={c.rose}
         />
       </HRCard>
+
+      {/* Variety indicator */}
+      <View
+        style={{
+          marginHorizontal: 20,
+          marginTop: 12,
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+          borderRadius: 14,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: c.line,
+          backgroundColor: c.cream,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+        }}
+      >
+        <Feather name="layers" size={14} color={c.gold} />
+        <View style={{ flex: 1 }}>
+          <Eyebrow>Variety</Eyebrow>
+          <Body size={12} color={c.espresso} style={{ marginTop: 2 }}>
+            You&apos;ve seen{" "}
+            <Serif size={13} italic color={c.gold}>
+              {seenMoveIds.length}
+            </Serif>{" "}
+            of {totalMoveCount} moves
+          </Body>
+        </View>
+        <View
+          style={{
+            flex: 1,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: c.line,
+            overflow: "hidden",
+          }}
+        >
+          <View
+            style={{
+              width: `${Math.min(100, Math.round((seenMoveIds.length / Math.max(1, totalMoveCount)) * 100))}%`,
+              height: "100%",
+              backgroundColor: c.gold,
+            }}
+          />
+        </View>
+      </View>
 
       {/* Level chip */}
       <View

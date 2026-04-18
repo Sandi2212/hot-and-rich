@@ -57,6 +57,7 @@ export type ActiveGoal = {
 
 export type DailyMove = {
   id: string;
+  moveId: string;
   tag: "Money" | "Glow" | "Life Design";
   title: string;
   meta: string;
@@ -87,6 +88,8 @@ type AppState = {
   lifetime: LifetimeStats;
   levelUp: { from: Level; to: Level } | null;
   newAchievements: Achievement[];
+  seenMoveIds: string[];
+  totalMoveCount: number;
 };
 
 type AppActions = {
@@ -122,6 +125,7 @@ const KEYS = {
   unlockedAchievements: "@hr/unlockedAchievements",
   lifetime: "@hr/lifetime",
   activeDays: "@hr/activeDays",
+  seenMoveIds: "@hr/seenMoveIds",
 };
 
 function todayKey(): string {
@@ -143,6 +147,7 @@ function moveToDaily(
 ): DailyMove {
   return {
     id,
+    moveId: m.id,
     tag,
     title: m.title,
     meta: `${m.minutes} min · ${m.hook}`,
@@ -208,6 +213,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [levelUp, setLevelUp] = useState<{ from: Level; to: Level } | null>(null);
   const [newAchievements, setNewAchievements] = useState<Achievement[]>([]);
   const [activeDays, setActiveDays] = useState<string[]>([]);
+  const [seenMoveIds, setSeenMoveIds] = useState<string[]>([]);
 
   // Refs mirror gamification state so chained awaited handlers see the latest
   // value within the same tick (React state is captured in closures otherwise).
@@ -220,6 +226,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     dailyMovesDone: 0,
   });
   const activeDaysRef = useRef<string[]>([]);
+  const seenMoveIdsRef = useRef<string[]>([]);
 
   const applyXp = useCallback((n: number) => {
     xpRef.current = n;
@@ -237,6 +244,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     activeDaysRef.current = n;
     setActiveDays(n);
   }, []);
+  const applySeenMoveIds = useCallback((n: string[]) => {
+    seenMoveIdsRef.current = n;
+    setSeenMoveIds(n);
+  }, []);
+
+  const recordSeenMoves = useCallback(
+    async (moves: DailyMove[]) => {
+      const cur = seenMoveIdsRef.current;
+      const set = new Set(cur);
+      let changed = false;
+      for (const m of moves) {
+        if (m.moveId && !set.has(m.moveId)) {
+          set.add(m.moveId);
+          changed = true;
+        }
+      }
+      if (!changed) return;
+      const next = Array.from(set);
+      applySeenMoveIds(next);
+      await AsyncStorage.setItem(KEYS.seenMoveIds, JSON.stringify(next));
+    },
+    [applySeenMoveIds],
+  );
 
   const markActiveToday = useCallback(async () => {
     const tk = todayKey();
@@ -249,7 +279,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const [p, cm, sm, ex, ag, st, lad, tm, tmd, xp, ua, lt, ad] = await Promise.all([
+        const [p, cm, sm, ex, ag, st, lad, tm, tmd, xp, ua, lt, ad, smi] = await Promise.all([
           AsyncStorage.getItem(KEYS.persona),
           AsyncStorage.getItem(KEYS.completedMoves),
           AsyncStorage.getItem(KEYS.savedMoves),
@@ -263,6 +293,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem(KEYS.unlockedAchievements),
           AsyncStorage.getItem(KEYS.lifetime),
           AsyncStorage.getItem(KEYS.activeDays),
+          AsyncStorage.getItem(KEYS.seenMoveIds),
         ]);
 
         const personaParsed: Persona | null = p ? JSON.parse(p) : null;
@@ -277,16 +308,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         applyUnlocked(ua ? JSON.parse(ua) : []);
         if (lt) applyLifetime(JSON.parse(lt));
         applyActiveDays(ad ? JSON.parse(ad) : []);
+        applySeenMoveIds(smi ? JSON.parse(smi) : []);
 
         const tk = todayKey();
+        let activeMoves: DailyMove[];
         if (tmd === tk && tm) {
-          setTodayMoves(JSON.parse(tm));
+          const cached = JSON.parse(tm) as DailyMove[];
+          // Legacy cache (pre-moveId) won't count toward variety; regenerate.
+          const missingMoveId = cached.some((m) => !m.moveId);
+          if (missingMoveId) {
+            activeMoves = buildTodayMoves(personaParsed);
+            // Preserve done state by slot id where possible.
+            activeMoves = activeMoves.map((m) => {
+              const prior = cached.find((x) => x.id === m.id);
+              return prior ? { ...m, done: prior.done } : m;
+            });
+            await AsyncStorage.setItem(KEYS.todayMoves, JSON.stringify(activeMoves));
+            await AsyncStorage.setItem(KEYS.todayMovesDate, tk);
+          } else {
+            activeMoves = cached;
+          }
+          setTodayMoves(activeMoves);
         } else {
-          const fresh = buildTodayMoves(personaParsed);
-          setTodayMoves(fresh);
-          await AsyncStorage.setItem(KEYS.todayMoves, JSON.stringify(fresh));
+          activeMoves = buildTodayMoves(personaParsed);
+          setTodayMoves(activeMoves);
+          await AsyncStorage.setItem(KEYS.todayMoves, JSON.stringify(activeMoves));
           await AsyncStorage.setItem(KEYS.todayMovesDate, tk);
         }
+        await recordSeenMoves(activeMoves);
         setTodayHotTake(pickHotTake());
       } finally {
         setReady(true);
@@ -403,8 +452,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(KEYS.persona, JSON.stringify(full));
     const fresh = buildTodayMoves(full);
     await persistMoves(fresh);
+    await recordSeenMoves(fresh);
     if (totalXp === 0) await awardXp("onboarding");
-  }, [persistMoves, awardXp, totalXp]);
+  }, [persistMoves, recordSeenMoves, awardXp, totalXp]);
 
   const updatePersona: AppActions["updatePersona"] = useCallback(async (patch) => {
     if (!persona) return;
@@ -423,6 +473,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setStreak(0);
     setLastActiveDay(null);
     setTodayMoves(buildTodayMoves(null));
+    applySeenMoveIds([]);
     applyXp(0);
     applyUnlocked([]);
     applyLifetime({
@@ -434,7 +485,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     applyActiveDays([]);
     setLevelUp(null);
     setNewAchievements([]);
-  }, [applyXp, applyUnlocked, applyLifetime, applyActiveDays]);
+  }, [applyXp, applyUnlocked, applyLifetime, applyActiveDays, applySeenMoveIds]);
 
   const toggleMoveComplete: AppActions["toggleMoveComplete"] = useCallback(
     async (moveId) => {
@@ -607,6 +658,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       lifetime,
       levelUp,
       newAchievements,
+      seenMoveIds,
+      totalMoveCount: MOVES.length,
       saveOnboarding,
       resetAll,
       toggleMoveComplete,
@@ -639,6 +692,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       lifetime,
       levelUp,
       newAchievements,
+      seenMoveIds,
       saveOnboarding,
       resetAll,
       toggleMoveComplete,
