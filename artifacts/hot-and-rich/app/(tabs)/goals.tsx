@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { GoalDraftSheet } from "@/components/GoalDraftSheet";
 import { GoalEditor, GoalEditorMode } from "@/components/GoalEditor";
 import {
   Body,
@@ -18,6 +19,7 @@ import {
   HRCard,
   Serif,
 } from "@/components/HR";
+import { WeeklyCheckinSheet } from "@/components/WeeklyCheckinSheet";
 import { useApp } from "@/context/AppContext";
 import { GOAL_TEMPLATES, GoalDefinition } from "@/data/seed";
 import { useColors } from "@/hooks/useColors";
@@ -45,6 +47,8 @@ export default function GoalsScreen() {
   } = useApp();
 
   const [editor, setEditor] = useState<EditorState>({ open: false });
+  const [draftOpen, setDraftOpen] = useState(false);
+  const [checkinOpen, setCheckinOpen] = useState(false);
 
   const def = activeGoal?.definition;
 
@@ -225,7 +229,7 @@ export default function GoalsScreen() {
                 onPress={() => {
                   if (Platform.OS !== "web")
                     Haptics.selectionAsync().catch(() => {});
-                  weeklyCheckin();
+                  setCheckinOpen(true);
                 }}
               >
                 <Eyebrow color={c.gold}>Weekly check-in →</Eyebrow>
@@ -292,7 +296,36 @@ export default function GoalsScreen() {
               })}
             </View>
 
-            {activeGoal.lastCheckinAt ? (
+            {activeGoal.lastCoachReply ? (
+              <View style={{ paddingHorizontal: 20, marginTop: 22 }}>
+                <Eyebrow color={c.gold} style={{ marginBottom: 8 }}>
+                  Coach · last check-in
+                </Eyebrow>
+                <HRCard style={{ padding: 16 }}>
+                  <Body size={13} color={c.ink} style={{ lineHeight: 20 }}>
+                    {activeGoal.lastCoachReply}
+                  </Body>
+                  {activeGoal.lastCoachNextMove ? (
+                    <View
+                      style={{
+                        marginTop: 12,
+                        paddingTop: 12,
+                        borderTopWidth: StyleSheet.hairlineWidth,
+                        borderTopColor: c.line,
+                      }}
+                    >
+                      <Eyebrow style={{ marginBottom: 4 }}>This week</Eyebrow>
+                      <Serif size={14}>{activeGoal.lastCoachNextMove}</Serif>
+                    </View>
+                  ) : null}
+                  {activeGoal.lastCheckinAt ? (
+                    <Body size={10} color={c.mute} style={{ marginTop: 10 }}>
+                      {new Date(activeGoal.lastCheckinAt).toLocaleDateString()}
+                    </Body>
+                  ) : null}
+                </HRCard>
+              </View>
+            ) : activeGoal.lastCheckinAt ? (
               <Body
                 size={11}
                 color={c.mute}
@@ -321,6 +354,53 @@ export default function GoalsScreen() {
           </View>
         ) : (
           <View style={{ paddingHorizontal: 20, paddingTop: 18, gap: 12 }}>
+            <Pressable
+              onPress={() => {
+                if (Platform.OS !== "web")
+                  Haptics.selectionAsync().catch(() => {});
+                setDraftOpen(true);
+              }}
+            >
+              <HRCard
+                style={{
+                  padding: 18,
+                  backgroundColor: c.espresso,
+                  borderColor: c.espresso,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 18,
+                      backgroundColor: c.gold,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Feather name="zap" size={16} color={c.ivory} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Eyebrow color={c.goldSoft}>Draft me a goal</Eyebrow>
+                    <Serif size={17} color={c.ivory} style={{ marginTop: 4 }}>
+                      Tell me what you want.
+                    </Serif>
+                    <Body size={12} color={c.goldSoft} style={{ marginTop: 4 }}>
+                      A few honest lines. AI drafts, you edit, then activate.
+                    </Body>
+                  </View>
+                  <Feather name="chevron-right" size={18} color={c.goldSoft} />
+                </View>
+              </HRCard>
+            </Pressable>
+
             <Pressable onPress={openCreate}>
               <HRCard
                 style={{
@@ -460,6 +540,22 @@ export default function GoalsScreen() {
         initial={editor.open ? editor.initial : undefined}
         onClose={() => setEditor({ open: false })}
         onSave={handleSave}
+      />
+
+      <GoalDraftSheet
+        visible={draftOpen}
+        onClose={() => setDraftOpen(false)}
+        onDrafted={(def) => {
+          setDraftOpen(false);
+          setEditor({ open: true, mode: "from-template", initial: def });
+        }}
+      />
+
+      <WeeklyCheckinSheet
+        visible={checkinOpen}
+        onClose={() => setCheckinOpen(false)}
+        onSubmit={(note) => weeklyCheckin(note)}
+        lastNote={activeGoal?.lastCheckinNote ?? null}
       />
     </>
   );

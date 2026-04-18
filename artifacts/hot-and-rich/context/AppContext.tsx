@@ -20,6 +20,7 @@ import {
   Move,
   SPLIT_BY_GOAL,
 } from "@/data/seed";
+import { coachReply } from "@/lib/aiClient";
 import {
   ACHIEVEMENTS,
   Achievement,
@@ -55,6 +56,9 @@ export type ActiveGoal = {
   startedAt: string;
   completedMilestones: string[];
   lastCheckinAt?: string;
+  lastCheckinNote?: string;
+  lastCoachReply?: string;
+  lastCoachNextMove?: string;
 };
 
 function cloneDefinition(d: GoalDefinition): GoalDefinition {
@@ -126,7 +130,9 @@ type AppActions = {
   updateActiveGoal: (definition: GoalDefinition) => Promise<void>;
   clearGoal: () => Promise<void>;
   toggleMilestone: (milestoneId: string) => Promise<void>;
-  weeklyCheckin: () => Promise<void>;
+  weeklyCheckin: (
+    note?: string,
+  ) => Promise<{ reply: string; nextMove: string } | null>;
   toggleDailyMove: (id: string) => Promise<void>;
   updatePersona: (patch: Partial<Persona>) => Promise<void>;
   dismissLevelUp: () => void;
@@ -678,17 +684,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [activeGoal, bumpStreak, awardXp, recomputeAchievements],
   );
 
-  const weeklyCheckin: AppActions["weeklyCheckin"] = useCallback(async () => {
-    if (!activeGoal) return;
-    const next: ActiveGoal = {
-      ...activeGoal,
-      lastCheckinAt: new Date().toISOString(),
-    };
-    setActiveGoal(next);
-    await AsyncStorage.setItem(KEYS.activeGoal, JSON.stringify(next));
-    await bumpStreak();
-    await awardXp("weekly_checkin");
-  }, [activeGoal, bumpStreak, awardXp]);
+  const weeklyCheckin: AppActions["weeklyCheckin"] = useCallback(
+    async (note) => {
+      if (!activeGoal) return null;
+      const cleanNote = note?.trim() || undefined;
+
+      let coach: { reply: string; nextMove: string } | null = null;
+      try {
+        const startedAt = new Date(activeGoal.startedAt).getTime();
+        const weeksIn = Math.max(
+          0,
+          Math.round((Date.now() - startedAt) / (1000 * 60 * 60 * 24 * 7)),
+        );
+        coach = await coachReply({
+          goalTitle: activeGoal.definition.title,
+          goalTagline: activeGoal.definition.tagline || undefined,
+          durationMonths: activeGoal.definition.durationMonths,
+          totalMilestones: activeGoal.definition.milestones.length,
+          completedMilestones: activeGoal.completedMilestones.length,
+          weeksIn,
+          note: cleanNote,
+        });
+      } catch {
+        coach = null;
+      }
+
+      const next: ActiveGoal = {
+        ...activeGoal,
+        lastCheckinAt: new Date().toISOString(),
+        lastCheckinNote: cleanNote,
+        lastCoachReply: coach?.reply,
+        lastCoachNextMove: coach?.nextMove,
+      };
+      setActiveGoal(next);
+      await AsyncStorage.setItem(KEYS.activeGoal, JSON.stringify(next));
+      await bumpStreak();
+      await awardXp("weekly_checkin");
+      return coach;
+    },
+    [activeGoal, bumpStreak, awardXp],
+  );
 
   const toggleDailyMove: AppActions["toggleDailyMove"] = useCallback(
     async (id) => {

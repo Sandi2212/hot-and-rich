@@ -7,6 +7,7 @@ import briefsRouter from "./briefs";
 import reviewsRouter from "./reviews";
 import progressRouter from "./progress";
 import openaiRouter from "./openai";
+import goalsAiRouter from "./goals-ai";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(briefsRouter);
 router.use(reviewsRouter);
 router.use(progressRouter);
 router.use(openaiRouter);
+router.use(goalsAiRouter);
 
 export default router;

@@ -14,9 +14,14 @@
       "backgroundColor": "#F6F1E8"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Hot & Rich uses your microphone so you can speak goals and check-ins out loud."
+      }
     },
-    "android": {},
+    "android": {
+      "permissions": ["android.permission.RECORD_AUDIO"]
+    },
     "web": {
       "favicon": "./assets/images/icon.png"
     },

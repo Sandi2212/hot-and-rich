@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -22,6 +23,7 @@ import {
   GoalMilestone,
 } from "@/data/seed";
 import { useColors } from "@/hooks/useColors";
+import { suggestMilestones, tightenMilestone } from "@/lib/aiClient";
 
 const DURATION_OPTIONS = [3, 6, 12, 24, 36];
 
@@ -58,11 +60,17 @@ export function GoalEditor({ visible, mode, initial, onClose, onSave }: Props) {
   const [draft, setDraft] = useState<GoalDefinition>(EMPTY);
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [tighteningId, setTighteningId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible) return;
     setShowErrors(false);
     setSaving(false);
+    setAiBusy(false);
+    setAiError(null);
+    setTighteningId(null);
     if (initial) {
       setDraft({
         title: initial.title,
@@ -130,6 +138,55 @@ export function GoalEditor({ visible, mode, initial, onClose, onSave }: Props) {
       ...d,
       milestones: d.milestones.filter((_, i) => i !== idx),
     }));
+  }
+
+  async function handleSuggestMilestones() {
+    if (!draft.title.trim() || aiBusy) {
+      setShowErrors(true);
+      return;
+    }
+    haptic();
+    setAiError(null);
+    setAiBusy(true);
+    try {
+      const { milestones } = await suggestMilestones({
+        title: draft.title.trim(),
+        tagline: draft.tagline.trim() || undefined,
+        category: draft.category,
+        durationMonths: draft.durationMonths,
+      });
+      setDraft((d) => ({
+        ...d,
+        milestones: milestones.map((m) => ({
+          id: `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+          title: m.title,
+          weeks: m.weeks,
+        })),
+      }));
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : "Could not suggest milestones.");
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  async function handleTighten(idx: number) {
+    const m = draft.milestones[idx];
+    if (!m || !m.title.trim() || tighteningId) return;
+    haptic();
+    setTighteningId(m.id);
+    setAiError(null);
+    try {
+      const { milestone } = await tightenMilestone({
+        goalTitle: draft.title.trim() || "Untitled goal",
+        milestone: m.title.trim(),
+      });
+      updateMilestone(idx, { title: milestone });
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : "Could not tighten that milestone.");
+    } finally {
+      setTighteningId(null);
+    }
   }
 
   function moveMilestone(idx: number, direction: -1 | 1) {
@@ -427,6 +484,15 @@ export function GoalEditor({ visible, mode, initial, onClose, onSave }: Props) {
                     </View>
                     <View style={{ flex: 1 }} />
                     <RowIcon
+                      icon="zap"
+                      tone={c.gold}
+                      busy={tighteningId === m.id}
+                      onPress={() => handleTighten(idx)}
+                      disabled={
+                        m.title.trim().length === 0 || tighteningId !== null
+                      }
+                    />
+                    <RowIcon
                       icon="arrow-up"
                       onPress={() => moveMilestone(idx, -1)}
                       disabled={idx === 0}
@@ -508,6 +574,48 @@ export function GoalEditor({ visible, mode, initial, onClose, onSave }: Props) {
             })}
           </View>
 
+          <Pressable
+            onPress={handleSuggestMilestones}
+            disabled={aiBusy || !draft.title.trim()}
+            style={{ marginTop: 12 }}
+          >
+            <View
+              style={{
+                padding: 14,
+                borderRadius: 18,
+                backgroundColor: c.espresso,
+                alignItems: "center",
+                flexDirection: "row",
+                justifyContent: "center",
+                gap: 8,
+                opacity: !draft.title.trim() ? 0.5 : aiBusy ? 0.7 : 1,
+              }}
+            >
+              {aiBusy ? (
+                <ActivityIndicator size="small" color={c.ivory} />
+              ) : (
+                <Feather name="zap" size={14} color={c.ivory} />
+              )}
+              <Body size={12} color={c.ivory} weight="semi">
+                {aiBusy
+                  ? "Drafting milestones…"
+                  : draft.milestones.length > 0
+                    ? "Replace with AI milestones"
+                    : "Suggest milestones"}
+              </Body>
+            </View>
+          </Pressable>
+
+          {aiError ? (
+            <Body
+              size={11}
+              color={c.destructive}
+              style={{ marginTop: 8, textAlign: "center" }}
+            >
+              {aiError}
+            </Body>
+          ) : null}
+
           <Pressable onPress={addMilestone} style={{ marginTop: 12 }}>
             <View
               style={{
@@ -570,15 +678,17 @@ function RowIcon({
   onPress,
   disabled,
   tone,
+  busy,
 }: {
   icon: React.ComponentProps<typeof Feather>["name"];
   onPress: () => void;
   disabled?: boolean;
   tone?: string;
+  busy?: boolean;
 }) {
   const c = useColors();
   return (
-    <Pressable onPress={onPress} disabled={disabled} hitSlop={8}>
+    <Pressable onPress={onPress} disabled={disabled || busy} hitSlop={8}>
       <View
         style={{
           width: 30,
@@ -590,7 +700,11 @@ function RowIcon({
           opacity: disabled ? 0.35 : 1,
         }}
       >
-        <Feather name={icon} size={14} color={tone ?? c.ink} />
+        {busy ? (
+          <ActivityIndicator size="small" color={tone ?? c.ink} />
+        ) : (
+          <Feather name={icon} size={14} color={tone ?? c.ink} />
+        )}
       </View>
     </Pressable>
   );
