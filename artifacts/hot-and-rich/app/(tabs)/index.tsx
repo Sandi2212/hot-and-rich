@@ -25,7 +25,6 @@ import {
   monthSpendByCategory,
   useApp,
 } from "@/context/AppContext";
-import { GOAL_TEMPLATES } from "@/data/seed";
 import { useColors } from "@/hooks/useColors";
 import { levelFromXp } from "@/lib/gamification";
 
@@ -56,12 +55,10 @@ export default function TodayScreen() {
   );
   const wealthSpent = spend.wealth;
 
-  const goalTpl = activeGoal
-    ? GOAL_TEMPLATES.find((g) => g.id === activeGoal.templateId)
-    : undefined;
-  const goalPct = goalTpl
+  const goalDef = activeGoal?.definition;
+  const goalPct = goalDef && goalDef.milestones.length > 0
     ? Math.round(
-        (activeGoal!.completedMilestones.length / goalTpl.milestones.length) *
+        (activeGoal!.completedMilestones.length / goalDef.milestones.length) *
           100,
       )
     : 0;
@@ -138,8 +135,8 @@ export default function TodayScreen() {
         <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: c.line }} />
         <Stat
           label="Goal"
-          value={goalTpl ? `${goalPct}%` : "—"}
-          suffix={goalTpl ? `of ${goalTpl.title}` : "pick one"}
+          value={goalDef ? `${goalPct}%` : "—"}
+          suffix={goalDef ? `of ${goalDef.title}` : "pick one"}
           color={c.forest}
         />
         <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: c.line }} />

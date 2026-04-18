@@ -20,10 +20,7 @@ import {
   Serif,
 } from "@/components/HR";
 import { HRCalendar } from "@/components/HRCalendar";
-import {
-  getGoalTemplate,
-  useApp,
-} from "@/context/AppContext";
+import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { ACHIEVEMENTS, levelFromXp } from "@/lib/gamification";
 
@@ -50,8 +47,8 @@ export default function ProfileScreen() {
   } = useApp();
   const lvl = levelFromXp(totalXp);
 
-  const tpl = activeGoal ? getGoalTemplate(activeGoal.templateId) : undefined;
-  const goalPct = tpl
+  const tpl = activeGoal?.definition;
+  const goalPct = tpl && tpl.milestones.length > 0
     ? Math.round(
         (activeGoal!.completedMilestones.length / tpl.milestones.length) * 100,
       )

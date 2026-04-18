@@ -13,6 +13,7 @@ import {
   BUDGET_CATEGORIES,
   BudgetCategoryId,
   GOAL_TEMPLATES,
+  GoalDefinition,
   GoalTemplate,
   HOT_TAKES,
   MOVES,
@@ -49,11 +50,32 @@ export type Expense = {
 };
 
 export type ActiveGoal = {
-  templateId: string;
+  templateId?: string;
+  definition: GoalDefinition;
   startedAt: string;
   completedMilestones: string[];
   lastCheckinAt?: string;
 };
+
+function cloneDefinition(d: GoalDefinition): GoalDefinition {
+  return {
+    title: d.title,
+    tagline: d.tagline,
+    category: d.category,
+    durationMonths: d.durationMonths,
+    milestones: d.milestones.map((m) => ({ ...m })),
+  };
+}
+
+function definitionFromTemplate(t: GoalTemplate): GoalDefinition {
+  return cloneDefinition({
+    title: t.title,
+    tagline: t.tagline,
+    category: t.category,
+    durationMonths: t.durationMonths,
+    milestones: t.milestones,
+  });
+}
 
 export type DailyMove = {
   id: string;
@@ -100,6 +122,8 @@ type AppActions = {
   addExpense: (e: Omit<Expense, "id" | "date"> & { date?: string }) => Promise<void>;
   removeExpense: (id: string) => Promise<void>;
   startGoal: (templateId: string) => Promise<void>;
+  startCustomGoal: (definition: GoalDefinition, templateId?: string) => Promise<void>;
+  updateActiveGoal: (definition: GoalDefinition) => Promise<void>;
   clearGoal: () => Promise<void>;
   toggleMilestone: (milestoneId: string) => Promise<void>;
   weeklyCheckin: () => Promise<void>;
@@ -301,7 +325,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCompletedMoves(cm ? JSON.parse(cm) : []);
         setSavedMoves(sm ? JSON.parse(sm) : []);
         setExpenses(ex ? JSON.parse(ex) : []);
-        setActiveGoal(ag ? JSON.parse(ag) : null);
+
+        // Migrate legacy active goal (templateId only) → inline definition.
+        const agParsed = ag ? JSON.parse(ag) : null;
+        let migratedAg: ActiveGoal | null = null;
+        if (agParsed) {
+          if (agParsed.definition) {
+            migratedAg = agParsed as ActiveGoal;
+          } else if (agParsed.templateId) {
+            const t = GOAL_TEMPLATES.find((g) => g.id === agParsed.templateId);
+            if (t) {
+              migratedAg = {
+                templateId: t.id,
+                definition: definitionFromTemplate(t),
+                startedAt: agParsed.startedAt ?? new Date().toISOString(),
+                completedMilestones: Array.isArray(agParsed.completedMilestones)
+                  ? agParsed.completedMilestones
+                  : [],
+                lastCheckinAt: agParsed.lastCheckinAt,
+              };
+            }
+          }
+        }
+        setActiveGoal(migratedAg);
+        if (migratedAg && agParsed && !agParsed.definition) {
+          await AsyncStorage.setItem(
+            KEYS.activeGoal,
+            JSON.stringify(migratedAg),
+          );
+        }
         setStreak(st ? Number(st) : 0);
         setLastActiveDay(lad);
         applyXp(xp ? Number(xp) : 0);
@@ -544,8 +596,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [expenses]);
 
   const startGoal: AppActions["startGoal"] = useCallback(async (templateId) => {
+    const t = GOAL_TEMPLATES.find((g) => g.id === templateId);
+    if (!t) return;
     const ag: ActiveGoal = {
-      templateId,
+      templateId: t.id,
+      definition: definitionFromTemplate(t),
       startedAt: new Date().toISOString(),
       completedMilestones: [],
     };
@@ -554,6 +609,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await awardXp("goal_started");
     await recomputeAchievements({ hasGoal: true });
   }, [awardXp, recomputeAchievements]);
+
+  const startCustomGoal: AppActions["startCustomGoal"] = useCallback(
+    async (definition, templateId) => {
+      const ag: ActiveGoal = {
+        templateId,
+        definition: cloneDefinition(definition),
+        startedAt: new Date().toISOString(),
+        completedMilestones: [],
+      };
+      setActiveGoal(ag);
+      await AsyncStorage.setItem(KEYS.activeGoal, JSON.stringify(ag));
+      await awardXp("goal_started");
+      await recomputeAchievements({ hasGoal: true });
+    },
+    [awardXp, recomputeAchievements],
+  );
+
+  const updateActiveGoal: AppActions["updateActiveGoal"] = useCallback(
+    async (definition) => {
+      if (!activeGoal) return;
+      const cleaned = cloneDefinition(definition);
+      const validIds = new Set(cleaned.milestones.map((m) => m.id));
+      const prunedCompleted = activeGoal.completedMilestones.filter((id) =>
+        validIds.has(id),
+      );
+      const next: ActiveGoal = {
+        ...activeGoal,
+        definition: cleaned,
+        completedMilestones: prunedCompleted,
+      };
+      setActiveGoal(next);
+      await AsyncStorage.setItem(KEYS.activeGoal, JSON.stringify(next));
+      await recomputeAchievements({
+        milestonesCount: next.completedMilestones.length,
+        hasGoal: true,
+      });
+    },
+    [activeGoal, recomputeAchievements],
+  );
 
   const clearGoal: AppActions["clearGoal"] = useCallback(async () => {
     setActiveGoal(null);
@@ -667,6 +761,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addExpense,
       removeExpense,
       startGoal,
+      startCustomGoal,
+      updateActiveGoal,
       clearGoal,
       toggleMilestone,
       weeklyCheckin,
@@ -700,6 +796,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addExpense,
       removeExpense,
       startGoal,
+      startCustomGoal,
+      updateActiveGoal,
       clearGoal,
       toggleMilestone,
       weeklyCheckin,

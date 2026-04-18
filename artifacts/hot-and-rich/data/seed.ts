@@ -627,13 +627,31 @@ export const MOVES: Move[] = [
   },
 ];
 
-export type GoalTemplate = {
+export type GoalCategory = "Wealth" | "Career" | "Lifestyle" | "Property";
+
+export const GOAL_CATEGORIES: GoalCategory[] = [
+  "Wealth",
+  "Career",
+  "Lifestyle",
+  "Property",
+];
+
+export type GoalMilestone = {
   id: string;
   title: string;
+  weeks: number;
+};
+
+export type GoalDefinition = {
+  title: string;
   tagline: string;
-  category: "Wealth" | "Career" | "Lifestyle" | "Property";
+  category: GoalCategory;
   durationMonths: number;
-  milestones: { id: string; title: string; weeks: number }[];
+  milestones: GoalMilestone[];
+};
+
+export type GoalTemplate = GoalDefinition & {
+  id: string;
 };
 
 export const GOAL_TEMPLATES: GoalTemplate[] = [
