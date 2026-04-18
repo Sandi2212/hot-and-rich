@@ -28,6 +28,27 @@ export function HRCalendar() {
 
   const activeSet = useMemo(() => new Set(activeDays), [activeDays]);
 
+  // Walk backwards from today (or yesterday if today not active) while days
+  // remain consecutive — those are the current active-streak days.
+  const streakSet = useMemo(() => {
+    const set = new Set<string>();
+    if (activeSet.size === 0) return set;
+    const start = new Date();
+    const startKey = dayKey(
+      start.getFullYear(),
+      start.getMonth(),
+      start.getDate(),
+    );
+    if (!activeSet.has(startKey)) start.setDate(start.getDate() - 1);
+    while (true) {
+      const k = dayKey(start.getFullYear(), start.getMonth(), start.getDate());
+      if (!activeSet.has(k)) break;
+      set.add(k);
+      start.setDate(start.getDate() - 1);
+    }
+    return set;
+  }, [activeSet]);
+
   const grid = useMemo(() => {
     const firstDay = new Date(cursor.year, cursor.month, 1);
     const daysInMonth = new Date(cursor.year, cursor.month + 1, 0).getDate();
@@ -100,7 +121,9 @@ export function HRCalendar() {
             return <View key={`e-${i}`} style={{ width: `${100 / 7}%`, height: 38 }} />;
           }
           const isActive = activeSet.has(cell.key);
+          const inStreak = streakSet.has(cell.key);
           const isToday = cell.key === todayK;
+          const fill = inStreak ? c.forest : isActive ? c.gold : "transparent";
           return (
             <View
               key={cell.key}
@@ -118,18 +141,24 @@ export function HRCalendar() {
                   borderRadius: 15,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: isActive ? c.gold : "transparent",
+                  backgroundColor: fill,
                   borderWidth: isToday ? StyleSheet.hairlineWidth : 0,
                   borderColor: c.espresso,
                 }}
               >
-                <Body
-                  size={12}
-                  color={isActive ? c.ivory : isToday ? c.espresso : c.ink}
-                  weight={isToday ? "semi" : "regular"}
-                >
-                  {cell.day}
-                </Body>
+                {inStreak ? (
+                  <Feather name="check" size={14} color={c.ivory} />
+                ) : (
+                  <Body
+                    size={12}
+                    color={
+                      isActive ? c.ivory : isToday ? c.espresso : c.ink
+                    }
+                    weight={isToday ? "semi" : "regular"}
+                  >
+                    {cell.day}
+                  </Body>
+                )}
               </View>
             </View>
           );
@@ -159,7 +188,55 @@ export function HRCalendar() {
           </Serif>
         </View>
       </View>
+
+      <View
+        style={{
+          marginTop: 12,
+          flexDirection: "row",
+          gap: 14,
+          flexWrap: "wrap",
+        }}
+      >
+        <LegendDot color={c.forest} label="Active streak" icon="check" />
+        <LegendDot color={c.gold} label="Active day" />
+        <LegendDot color="transparent" label="Today" outline />
+      </View>
     </HRCard>
+  );
+}
+
+function LegendDot({
+  color,
+  label,
+  icon,
+  outline,
+}: {
+  color: string;
+  label: string;
+  icon?: React.ComponentProps<typeof Feather>["name"];
+  outline?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <View
+        style={{
+          width: 14,
+          height: 14,
+          borderRadius: 7,
+          backgroundColor: color,
+          alignItems: "center",
+          justifyContent: "center",
+          borderWidth: outline ? StyleSheet.hairlineWidth : 0,
+          borderColor: c.espresso,
+        }}
+      >
+        {icon ? <Feather name={icon} size={8} color={c.ivory} /> : null}
+      </View>
+      <Body size={10} color={c.mute}>
+        {label}
+      </Body>
+    </View>
   );
 }
 
