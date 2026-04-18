@@ -1,6 +1,7 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -23,6 +24,11 @@ import { MOVES, MOVE_CATEGORIES, MoveCategory } from "@/data/seed";
 import { useColors } from "@/hooks/useColors";
 
 const ALL: "All" = "All";
+const QUICK_READ_MAX = 5;
+const FILTER_KEYS = {
+  category: "@hr/movesFilter/category",
+  quickReads: "@hr/movesFilter/quickReads",
+};
 
 export default function MovesScreen() {
   const c = useColors();
@@ -30,14 +36,55 @@ export default function MovesScreen() {
   const router = useRouter();
   const { completedMoves, savedMoves } = useApp();
   const [active, setActive] = useState<MoveCategory | typeof ALL>(ALL);
+  const [quickReads, setQuickReads] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [cat, qr] = await Promise.all([
+          AsyncStorage.getItem(FILTER_KEYS.category),
+          AsyncStorage.getItem(FILTER_KEYS.quickReads),
+        ]);
+        if (
+          cat &&
+          (cat === ALL ||
+            (MOVE_CATEGORIES as string[]).includes(cat))
+        ) {
+          setActive(cat as MoveCategory | typeof ALL);
+        }
+        if (qr === "1") setQuickReads(true);
+      } finally {
+        setHydrated(true);
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    AsyncStorage.setItem(FILTER_KEYS.category, active);
+  }, [active, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    AsyncStorage.setItem(FILTER_KEYS.quickReads, quickReads ? "1" : "0");
+  }, [quickReads, hydrated]);
 
   const filtered = useMemo(() => {
-    if (active === ALL) return MOVES;
-    return MOVES.filter((m) => m.category === active);
-  }, [active]);
+    return MOVES.filter((m) => {
+      if (active !== ALL && m.category !== active) return false;
+      if (quickReads && m.minutes > QUICK_READ_MAX) return false;
+      return true;
+    });
+  }, [active, quickReads]);
 
   const featured = MOVES[0]!;
+  const featuredVisible =
+    (active === ALL || featured.category === active) &&
+    (!quickReads || featured.minutes <= QUICK_READ_MAX);
   const list = filtered.filter((m) => m.id !== featured.id);
+  const hasResults = filtered.length > 0;
+  const filtersActive = active !== ALL || quickReads;
 
   return (
     <ScrollView
@@ -84,7 +131,8 @@ export default function MovesScreen() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{
           paddingHorizontal: 20,
-          paddingVertical: 16,
+          paddingTop: 16,
+          paddingBottom: 8,
           gap: 8,
         }}
       >
@@ -98,7 +146,56 @@ export default function MovesScreen() {
         ))}
       </ScrollView>
 
+      <View
+        style={{
+          paddingHorizontal: 20,
+          paddingTop: 4,
+          paddingBottom: 12,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+        }}
+      >
+        <Pressable onPress={() => setQuickReads((q) => !q)}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              borderRadius: 999,
+              backgroundColor: quickReads ? c.espresso : c.ivory2,
+              borderColor: quickReads ? c.espresso : c.line,
+              borderWidth: StyleSheet.hairlineWidth,
+            }}
+          >
+            <Feather
+              name="zap"
+              size={12}
+              color={quickReads ? c.gold : c.mute}
+            />
+            <Body size={12} color={quickReads ? c.ivory : c.ink}>
+              Quick reads · ≤{QUICK_READ_MAX} min
+            </Body>
+          </View>
+        </Pressable>
+        {filtersActive ? (
+          <Pressable
+            onPress={() => {
+              setActive(ALL);
+              setQuickReads(false);
+            }}
+          >
+            <Body size={11} color={c.mute}>
+              Clear
+            </Body>
+          </Pressable>
+        ) : null}
+      </View>
+
       {/* Featured */}
+      {featuredVisible ? (
       <Pressable onPress={() => router.push(`/move/${featured.id}`)}>
         <HRCard
           style={{
@@ -143,6 +240,7 @@ export default function MovesScreen() {
           </View>
         </HRCard>
       </Pressable>
+      ) : null}
 
       <View
         style={{
@@ -153,11 +251,46 @@ export default function MovesScreen() {
           justifyContent: "space-between",
         }}
       >
-        <Serif size={17}>This week&apos;s plays</Serif>
+        <Serif size={17}>
+          {filtersActive ? "Filtered plays" : "This week's plays"}
+        </Serif>
         <Body size={11} color={c.mute}>
-          {list.length} plays
+          {filtered.length} {filtered.length === 1 ? "play" : "plays"}
         </Body>
       </View>
+
+      {!hasResults ? (
+        <HRCard
+          style={{
+            marginHorizontal: 20,
+            marginTop: 12,
+            padding: 20,
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <Feather name="search" size={18} color={c.mute} />
+          <Serif size={15} style={{ marginTop: 4, textAlign: "center" }}>
+            No plays match those filters
+          </Serif>
+          <Body
+            size={12}
+            color={c.mute}
+            style={{ textAlign: "center", maxWidth: 240 }}
+          >
+            Try a different category or turn off quick reads.
+          </Body>
+          <Pressable
+            onPress={() => {
+              setActive(ALL);
+              setQuickReads(false);
+            }}
+            style={{ marginTop: 4 }}
+          >
+            <Chip label="Clear filters" />
+          </Pressable>
+        </HRCard>
+      ) : null}
 
       <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 12 }}>
         {list.map((m) => {
