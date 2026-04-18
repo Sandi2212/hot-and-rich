@@ -21,6 +21,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { GamificationOverlay } from "@/components/GamificationOverlay";
 import { AppProvider, useApp } from "@/context/AppContext";
+import { ToastProvider } from "@/context/ToastContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -100,10 +101,12 @@ export default function RootLayout() {
           <GestureHandlerRootView style={{ flex: 1, backgroundColor: "#F6F1E8" }}>
             <KeyboardProvider>
               <AppProvider>
-                <OnboardingGate>
-                  <RootLayoutNav />
-                  <GamificationOverlay />
-                </OnboardingGate>
+                <ToastProvider>
+                  <OnboardingGate>
+                    <RootLayoutNav />
+                    <GamificationOverlay />
+                  </OnboardingGate>
+                </ToastProvider>
               </AppProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>

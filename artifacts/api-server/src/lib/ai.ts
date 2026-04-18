@@ -319,15 +319,28 @@ Return only the JSON.`,
     tagline: String(parsed.tagline ?? "").trim().slice(0, 120),
     category: clampCategory(parsed.category),
     durationMonths: duration,
-    milestones: milestones.length > 0
+    milestones: milestones.length >= 6
       ? milestones
-      : [
-          { title: "Define what 'done' looks like in numbers", weeks: 2 },
-          { title: "First measurable proof point", weeks: 6 },
-          { title: "Halfway checkpoint", weeks: Math.max(8, Math.round(maxWeeks / 2)) },
-          { title: "Final delivery", weeks: maxWeeks },
-        ],
+      : buildFallbackMilestones(maxWeeks),
   };
+}
+
+function buildFallbackMilestones(maxWeeks: number): { title: string; weeks: number }[] {
+  const titles = [
+    "Define what 'done' looks like in numbers",
+    "First measurable proof point",
+    "External signal: feedback from one real stakeholder",
+    "Halfway checkpoint with metrics on paper",
+    "Cut what isn't working, double down on what is",
+    "Beta / soft launch to a small audience",
+    "Final delivery",
+  ];
+  const count = Math.min(7, Math.max(6, Math.min(titles.length, Math.floor(maxWeeks / 2))));
+  const picked = titles.slice(0, count);
+  return picked.map((title, i) => ({
+    title,
+    weeks: Math.max(1, Math.min(maxWeeks, Math.round(((i + 1) / count) * maxWeeks))),
+  }));
 }
 
 // Generate just milestones for an existing goal title/duration.
@@ -384,15 +397,7 @@ Rules:
     }
   }
 
-  return milestones.length > 0
-    ? milestones
-    : [
-        { title: "Define done in numbers", weeks: 2 },
-        { title: "First proof point", weeks: Math.max(4, Math.round(maxWeeks * 0.2)) },
-        { title: "Halfway checkpoint", weeks: Math.max(6, Math.round(maxWeeks * 0.5)) },
-        { title: "Beta / soft launch", weeks: Math.max(10, Math.round(maxWeeks * 0.8)) },
-        { title: "Final delivery", weeks: maxWeeks },
-      ];
+  return milestones.length >= 6 ? milestones : buildFallbackMilestones(maxWeeks);
 }
 
 // Tighten a single milestone string into something concrete.
@@ -458,7 +463,7 @@ Her note this week: ${input.note?.trim() ? `"${input.note.trim()}"` : "(no note)
 
 Return ONLY valid JSON:
 {
-  "reply": "2–3 sentence response. Honest, specific to her note if she gave one. Acknowledge a tradeoff or risk by name. Never generic encouragement.",
+  "reply": "3 to 5 sentence response. Honest, specific to her note if she gave one. Name what's actually working, name a tradeoff or risk, and end on what matters most this week. Never generic encouragement, never a list.",
   "nextMove": "One concrete action for this week. Start with a verb. Under 14 words."
 }
 

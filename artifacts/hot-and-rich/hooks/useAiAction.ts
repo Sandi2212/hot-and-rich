@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { showToastExternal } from "../context/ToastContext";
 
 type Phase = "idle" | "loading" | "success" | "error";
 
@@ -9,6 +10,13 @@ export type UseAiAction<TArgs, TResult> = {
   data: TResult | null;
   run: (args: TArgs) => Promise<TResult | null>;
   reset: () => void;
+};
+
+export type UseAiActionOptions = {
+  /** Suppress the automatic toast on error. Defaults to false. */
+  silent?: boolean;
+  /** Optional success toast copy. */
+  successToast?: string;
 };
 
 function toMessage(err: unknown): string {
@@ -31,11 +39,13 @@ function toMessage(err: unknown): string {
  */
 export function useAiAction<TArgs, TResult>(
   fn: (args: TArgs) => Promise<TResult>,
+  options: UseAiActionOptions = {},
 ): UseAiAction<TArgs, TResult> {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<TResult | null>(null);
   const callId = useRef(0);
+  const { silent = false, successToast } = options;
 
   const run = useCallback(
     async (args: TArgs): Promise<TResult | null> => {
@@ -47,15 +57,18 @@ export function useAiAction<TArgs, TResult>(
         if (id !== callId.current) return null;
         setData(result);
         setPhase("success");
+        if (successToast) showToastExternal(successToast, "success");
         return result;
       } catch (err) {
         if (id !== callId.current) return null;
-        setError(toMessage(err));
+        const msg = toMessage(err);
+        setError(msg);
         setPhase("error");
+        if (!silent) showToastExternal(msg, "error");
         return null;
       }
     },
-    [fn],
+    [fn, silent, successToast],
   );
 
   const reset = useCallback(() => {

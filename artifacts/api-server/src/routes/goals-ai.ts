@@ -1,5 +1,5 @@
 // Hot & Rich goal AI endpoints — draft, milestones, tighten, coach, transcribe
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import { Buffer } from "node:buffer";
 import {
   generateGoalDraft,
@@ -15,7 +15,7 @@ import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
-function badRequest(res: any, msg: string) {
+function badRequest(res: Response, msg: string) {
   res.status(400).json({ title: "Bad request", detail: msg });
 }
 
