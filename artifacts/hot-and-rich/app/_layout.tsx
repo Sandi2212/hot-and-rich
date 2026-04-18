@@ -19,6 +19,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { GamificationOverlay } from "@/components/GamificationOverlay";
 import { AppProvider, useApp } from "@/context/AppContext";
 
 SplashScreen.preventAutoHideAsync();
@@ -101,6 +102,7 @@ export default function RootLayout() {
               <AppProvider>
                 <OnboardingGate>
                   <RootLayoutNav />
+                  <GamificationOverlay />
                 </OnboardingGate>
               </AppProvider>
             </KeyboardProvider>

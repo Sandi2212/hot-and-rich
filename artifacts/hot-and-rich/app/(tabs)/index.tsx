@@ -27,6 +27,7 @@ import {
 } from "@/context/AppContext";
 import { GOAL_TEMPLATES } from "@/data/seed";
 import { useColors } from "@/hooks/useColors";
+import { levelFromXp } from "@/lib/gamification";
 
 export default function TodayScreen() {
   const c = useColors();
@@ -39,8 +40,10 @@ export default function TodayScreen() {
     streak,
     activeGoal,
     expenses,
+    totalXp,
     toggleDailyMove,
   } = useApp();
+  const lvl = levelFromXp(totalXp);
 
   const targets = monthlyBudgetTarget(persona);
   const spend = monthSpendByCategory(expenses);
@@ -145,6 +148,54 @@ export default function TodayScreen() {
           color={c.rose}
         />
       </HRCard>
+
+      {/* Level chip */}
+      <View
+        style={{
+          marginHorizontal: 20,
+          marginTop: 12,
+          padding: 14,
+          borderRadius: 18,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: c.line,
+          backgroundColor: c.cream,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "baseline",
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+            <Eyebrow>Level {lvl.level.index + 1}</Eyebrow>
+            <Serif size={15} italic color={c.gold}>
+              {lvl.level.title}
+            </Serif>
+          </View>
+          <Body size={11} color={c.mute}>
+            {lvl.next ? `${lvl.xpToNext} XP to ${lvl.next.title}` : "Top tier"}
+          </Body>
+        </View>
+        <View
+          style={{
+            marginTop: 10,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: c.line,
+            overflow: "hidden",
+          }}
+        >
+          <View
+            style={{
+              width: `${lvl.pctToNext}%`,
+              height: "100%",
+              backgroundColor: c.gold,
+            }}
+          />
+        </View>
+      </View>
 
       {/* Today's moves */}
       <View

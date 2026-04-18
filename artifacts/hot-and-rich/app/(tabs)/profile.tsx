@@ -24,6 +24,7 @@ import {
   useApp,
 } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { ACHIEVEMENTS, levelFromXp } from "@/lib/gamification";
 
 const GOAL_LABEL: Record<string, string> = {
   wealth: "Build wealth",
@@ -42,8 +43,11 @@ export default function ProfileScreen() {
     completedMoves,
     savedMoves,
     expenses,
+    totalXp,
+    unlockedAchievements,
     resetAll,
   } = useApp();
+  const lvl = levelFromXp(totalXp);
 
   const tpl = activeGoal ? getGoalTemplate(activeGoal.templateId) : undefined;
   const goalPct = tpl
@@ -150,6 +154,68 @@ export default function ProfileScreen() {
         </HRCard>
       ) : null}
 
+      <HRCard
+        inverted
+        style={{
+          marginHorizontal: 20,
+          marginTop: 18,
+          padding: 18,
+          overflow: "hidden",
+          borderRadius: 24,
+        }}
+      >
+        <View
+          style={{
+            position: "absolute",
+            right: -30,
+            top: -30,
+            width: 120,
+            height: 120,
+            borderRadius: 60,
+            backgroundColor: c.gold,
+            opacity: 0.18,
+          }}
+        />
+        <Eyebrow color={c.goldSoft}>Current title</Eyebrow>
+        <Serif size={26} italic color={c.ivory} style={{ marginTop: 4 }}>
+          {lvl.level.title}.
+        </Serif>
+        <Body size={12} color={c.goldSoft} style={{ marginTop: 6, lineHeight: 18 }}>
+          {lvl.level.blurb}
+        </Body>
+        <View
+          style={{
+            marginTop: 14,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: "rgba(246,241,232,0.18)",
+            overflow: "hidden",
+          }}
+        >
+          <View
+            style={{
+              width: `${lvl.pctToNext}%`,
+              height: "100%",
+              backgroundColor: c.gold,
+            }}
+          />
+        </View>
+        <View
+          style={{
+            marginTop: 8,
+            flexDirection: "row",
+            justifyContent: "space-between",
+          }}
+        >
+          <Body size={11} color={c.goldSoft}>
+            {totalXp} XP earned
+          </Body>
+          <Body size={11} color={c.goldSoft}>
+            {lvl.next ? `${lvl.xpToNext} to ${lvl.next.title}` : "Top tier"}
+          </Body>
+        </View>
+      </HRCard>
+
       <View
         style={{
           marginHorizontal: 20,
@@ -171,6 +237,80 @@ export default function ProfileScreen() {
           suffix="plays"
           tone={c.rose}
         />
+      </View>
+
+      <View style={{ paddingHorizontal: 20, marginTop: 22 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "baseline",
+          }}
+        >
+          <Eyebrow>Achievements</Eyebrow>
+          <Body size={11} color={c.mute}>
+            {unlockedAchievements.length} / {ACHIEVEMENTS.length}
+          </Body>
+        </View>
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: 10,
+            marginTop: 10,
+          }}
+        >
+          {ACHIEVEMENTS.map((a) => {
+            const unlocked = unlockedAchievements.includes(a.id);
+            const tone =
+              a.tone === "gold"
+                ? c.gold
+                : a.tone === "forest"
+                  ? c.forest
+                  : a.tone === "rose"
+                    ? c.rose
+                    : a.tone === "plum"
+                      ? c.plum
+                      : c.espresso;
+            return (
+              <HRCard
+                key={a.id}
+                style={{
+                  width: "31%",
+                  padding: 12,
+                  alignItems: "center",
+                  opacity: unlocked ? 1 : 0.42,
+                }}
+              >
+                <View
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    backgroundColor: unlocked ? tone : c.line,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Feather
+                    name={
+                      a.icon as React.ComponentProps<typeof Feather>["name"]
+                    }
+                    size={15}
+                    color={unlocked ? c.ivory : c.mute}
+                  />
+                </View>
+                <Serif
+                  size={12}
+                  style={{ marginTop: 8, textAlign: "center" }}
+                  color={unlocked ? c.espresso : c.mute}
+                >
+                  {a.title}
+                </Serif>
+              </HRCard>
+            );
+          })}
+        </View>
       </View>
 
       {tpl ? (
