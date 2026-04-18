@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "gnbd6_OaqnX9j1085lIKE"
+uri = "file://artifacts/hot-and-rich/assets/images/icon.png"
+type = "image"
+title = "hot rich app icon"

@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/hot-and-rich/"
+title = "Hot & Rich"
+version = "1.0.0"
+id = "artifacts/hot-and-rich"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/hot-and-rich/" ]
+localPort = 25570
+
+[services.development]
+run = "pnpm --filter @workspace/hot-and-rich run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/hot-and-rich", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/hot-and-rich", "run", "serve" ]
+
+[services.env]
+PORT = "25570"
+BASE_PATH = "/hot-and-rich/"
